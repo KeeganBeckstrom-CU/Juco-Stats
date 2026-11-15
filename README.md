@@ -8,6 +8,12 @@
 3. In the repository go to **Settings > Pages**, set **Source** to "Deploy from a branch", pick `main` and `/ (root)`, and save.
 4. After a minute the site is live at `https://<your-username>.github.io/<repo-name>/`.
 
+## Player socials
+Each player in `stats.js` can carry `x` (X handle) and `ig` (Instagram handle). They show as icons next to the player's name and as buttons on the player page. Handles came from PBR profiles, SportsRecruits profiles, and X profiles whose bio names the player's college or high school.
+
+## Mobile view
+The button at the top right switches between the desktop layout and a phone layout (bigger tap targets, menu grid, pinned player-name column). Phones start in the mobile layout; the choice is remembered per browser.
+
 ## Updating stats
 All numbers live in `stats.js`; team logos are in `logos.js`. Replace those files and push to update the site.
 Pages use links like `#p-player-name-team`, `#t-team`, `#lg-michigan`, `#d-michigan-mccaa-eastern`, `#leaders`, `#rankings`.

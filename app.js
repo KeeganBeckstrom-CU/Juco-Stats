@@ -82,7 +82,7 @@
     rk: { k: "_rk", l: "Rk", t: "Rank", f: String, cls: "rk", nosort: true },
     name: { k: "_name", l: "Player", t: "Player name", cls: "l nm", v: function (r) { return r.p.name; }, cell: function (r) { return [plink(r.p), socials(r.p)]; }, sortv: function (r) { return lastName(r.p.name) + " " + r.p.name; }, asc: true },
     fname: { k: "_name", l: "Player", t: "Player name (star to save as a favorite)", cls: "l nm", v: function (r) { return r.p.name; }, cell: function (r) { return [star("p", r.p.id, r.p.name), plink(r.p), socials(r.p)]; }, sortv: function (r) { return lastName(r.p.name) + " " + r.p.name; }, asc: true },
-    school: { k: "_school", l: "School", t: "School", cls: "l", v: function (r) { return S[r.p.sid].name; }, cell: function (r) { var s = S[r.p.sid]; return [logo(s, "mini"), tlink(s)]; }, asc: true },
+    school: { k: "_school", l: "School", t: "School", cls: "l school", v: function (r) { return S[r.p.sid].name; }, cell: function (r) { var s = S[r.p.sid]; return [logo(s, "mini"), tlink(s)]; }, asc: true },
     bt: { k: "_bt", l: "B/T", t: "Bats/Throws", cls: "l", v: function (r) { return r.p.bt === "NA" ? "" : r.p.bt; }, asc: true },
     home: { k: "_home", l: "Hometown", t: "Hometown", cls: "l", v: function (r) { return r.p.home === "NA" ? "" : r.p.home; }, asc: true },
     hs: { k: "_hs", l: "High School", t: "High school", cls: "l", v: function (r) { return r.p.hs === "NA" ? "" : r.p.hs; }, asc: true },
@@ -133,7 +133,7 @@
       if (best != null && best !== 0) leads[c.k] = best;
     });
     var thead = h("tr", null, cols.map(function (c) {
-      var th = h("th", { class: ((/l/.test(c.cls || "") ? "l" : "") + (/nm/.test(c.cls || "") ? " nm" : "")).trim() || null, scope: "col", title: c.t },
+      var th = h("th", { class: ((/\bl\b/.test(c.cls || "") ? "l" : "") + (/\bnm\b/.test(c.cls || "") ? " nm" : "") + (/\brec\b/.test(c.cls || "") ? " rec" : "") + (/\bteam\b/.test(c.cls || "") ? " team" : "")).trim() || null, scope: "col", title: c.t },
         h("abbr", { title: c.t }, c.l));
       if (st && st.k === c.k) th.setAttribute("aria-sort", st.dir > 0 ? "ascending" : "descending");
       if (!c.nosort) th.addEventListener("click", function () {
@@ -182,6 +182,7 @@
         else showCsv(t);
       } }, "Copy CSV"),
       h("button", { type: "button", onclick: function () {
+        if (FRAMED) { showCsv(csv(), h("span", null, "Downloads are blocked in this preview. Copy the CSV below and paste it into Google Sheets or Excel, or open the ", h("a", { href: LIVE_SITE + location.hash, target: "_blank", rel: "noopener" }, "live site"), " to download the file.")); return; }
         try {
           var a = h("a", { href: URL.createObjectURL(new Blob([csv()], { type: "text/csv" })), download: (opts.file || id) + ".csv" });
           document.body.appendChild(a); a.click(); a.remove();
@@ -196,10 +197,20 @@
     if (c.v) return c.v(r);
     return r[c.k];
   }
-  function showCsv(t) {
-    var ta = h("textarea", { style: "width:100%;height:200px;font:12px monospace", readonly: true }); ta.value = t;
-    var box = h("div", { class: "infobox", style: "position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom,0px)) 16px;z-index:60;max-width:720px;margin:auto" },
-      h("p", null, "Select the text and copy it:"), ta, h("button", { class: "btn", type: "button", onclick: function () { box.remove(); } }, "Close"));
+  // Inside the Claude viewer the page runs in a sandboxed frame that refuses file downloads.
+  var FRAMED = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+  var LIVE_SITE = "https://keeganbeckstrom-cu.github.io/Juco-Stats/";
+  function showCsv(t, why) {
+    var ta = h("textarea", { style: "width:100%;height:180px;font:12px monospace", readonly: true }); ta.value = t;
+    var copyBtn = h("button", { class: "btn", type: "button", onclick: function () {
+      ta.focus(); ta.select();
+      var done = function () { copyBtn.textContent = "Copied"; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { try { document.execCommand("copy"); done(); } catch (e) {} });
+      else { try { document.execCommand("copy"); done(); } catch (e) {} }
+    } }, "Copy");
+    var box = h("div", { class: "infobox csvbox" },
+      h("p", null, why || "Select the text and copy it:"), ta,
+      h("div", { style: "display:flex;gap:6px;margin-top:6px;flex-wrap:wrap" }, copyBtn, h("button", { class: "btn", type: "button", onclick: function () { box.remove(); } }, "Close")));
     document.body.appendChild(box); ta.focus(); ta.select();
   }
 
@@ -407,8 +418,8 @@
     });
   }
   var TEAMCOLS = [
-    { k: "_team", l: "Team", t: "School", cls: "l", v: function (r) { return r.s.name; }, cell: function (r) { return [logo(r.s, "mini"), tlink(r.s)]; }, asc: true },
-    { k: "rec", l: "Record", t: "2025-26 overall (conference)", cls: "l", nosort: true },
+    { k: "_team", l: "Team", t: "School", cls: "l nm team", v: function (r) { return r.s.name; }, cell: function (r) { return [logo(r.s, "mini"), tlink(r.s), h("small", { class: "mrec" }, r.s.rec)]; }, asc: true },
+    { k: "rec", l: "Record", t: "2025-26 overall (conference)", cls: "l rec", nosort: true },
     n("nb", "Fr Bat", "Freshman batters"), n("np", "Fr Pit", "Freshman pitchers"),
     n("BA", "Fr BA", "Freshman batting average", r3), n("OPS", "Fr OPS", "Freshman OPS", r3), n("HR", "Fr HR", "Freshman home runs"),
     n("ERA", "Fr ERA", "Freshman ERA", f2, true), { k: "outs", l: "Fr IP", t: "Freshman innings", f: ipFromOuts }, n("SO", "Fr SO", "Freshman strikeouts"),

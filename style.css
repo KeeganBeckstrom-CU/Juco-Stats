@@ -238,17 +238,31 @@ html.m table.stats th { padding: 8px 7px; }
 html.m table.stats td { padding: 9px 7px; }
 html.m table.stats td.nm { white-space: nowrap; }
 /* keep the first column and the player name pinned while the stats scroll sideways */
-html.m table.stats tr > :first-child:not(.nm) { position: sticky; left: 0; z-index: 2; width: 38px; min-width: 38px; max-width: 38px; overflow: hidden; text-overflow: ellipsis; }
-html.m table.stats tr > :first-child:not(.nm) + .nm { position: sticky; left: 38px; z-index: 2; }
-html.m table.stats tr > .nm:first-child { position: sticky; left: 0; z-index: 2; }
-html.m table.stats .nm { max-width: 200px; overflow: hidden; text-overflow: ellipsis; box-shadow: 3px 0 4px -2px rgba(14,27,61,.25); }
-html.m table.stats td.nm .soc { margin-left: 3px; }
-html.m table.stats tbody td:first-child, html.m table.stats tbody td.nm { background: var(--paper); }
-html.m table.stats tbody tr:nth-child(even) td:first-child, html.m table.stats tbody tr:nth-child(even) td.nm { background: var(--stripe); }
-html.m table.stats tfoot td:first-child, html.m table.stats tfoot td.nm { background: var(--th); }
-html.m table.stats th { z-index: 1; }
-html.m table.stats th:first-child, html.m table.stats th.nm { z-index: 4; }
+html.m .tablewrap table.stats tr > :first-child:not(.nm) { position: sticky; left: 0; z-index: 2; width: 38px; min-width: 38px; max-width: 38px; overflow: hidden; text-overflow: ellipsis; }
+html.m .tablewrap table.stats tr > :first-child:not(.nm) + .nm { position: sticky; left: 38px; z-index: 2; }
+html.m .tablewrap table.stats tr > .nm:first-child { position: sticky; left: 0; z-index: 2; }
+html.m .tablewrap table.stats .nm { max-width: 200px; overflow: hidden; text-overflow: ellipsis; box-shadow: 3px 0 4px -2px rgba(14,27,61,.25); }
+html.m .tablewrap table.stats td.nm .soc { margin-left: 3px; }
+html.m .tablewrap table.stats tbody td:first-child, html.m .tablewrap table.stats tbody td.nm { background: var(--paper); }
+html.m .tablewrap table.stats tbody tr:nth-child(even) td:first-child, html.m .tablewrap table.stats tbody tr:nth-child(even) td.nm { background: var(--stripe); }
+html.m .tablewrap table.stats tfoot td:first-child, html.m .tablewrap table.stats tfoot td.nm { background: var(--th); }
+html.m .tablewrap table.stats th { z-index: 1; }
+html.m .tablewrap table.stats th:first-child, html.m .tablewrap table.stats th.nm { z-index: 4; }
 html.m .soc a { width: 20px; height: 20px; }
 html.m .soc svg { width: 12px; height: 12px; }
 html.m .soc.big a { width: auto; height: auto; padding: 8px 12px; font-size: 14px; }
 html.m footer { font-size: 13px; }
+
+/* team tables: on phones the team name gets the room, the record sits small under it */
+.mrec { display: none; }
+html.m .tablewrap table.stats td.team, html.m .tablewrap table.stats th.team { white-space: normal; min-width: 170px; max-width: 190px; }
+html.m .tablewrap table.stats td.team { line-height: 1.25; }
+html.m .tablewrap table.stats td.team a { font-weight: 700; }
+html.m .tablewrap table.stats td.team .mrec { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
+html.m .tablewrap table.stats th.rec, html.m .tablewrap table.stats td.rec { display: none; }
+/* any school/team column outside the pinned one: let long names wrap instead of running off */
+html.m .tablewrap table.stats td.school { white-space: normal; min-width: 150px; line-height: 1.25; }
+
+.csvbox { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 60; max-width: 720px; margin: auto; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+html.m .csvbox { left: 8px; right: 8px; }
+html.m .csvbox textarea { height: 140px !important; font-size: 13px !important; }

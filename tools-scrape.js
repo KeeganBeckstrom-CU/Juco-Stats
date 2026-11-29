@@ -14,6 +14,10 @@ async function scan(tpl, yrs){
       const tx=c.textContent.replace(/\s+/g," ").toLowerCase();
       for(const [id,re] of PAT){ if(re.test(tx)){ out.push(y%100+"|"+id+"|"+nm); break; } }
     });
+    for (const m of t.matchAll(/"first_name":"([^"]*)","last_name":"([^"]*)"[^{}]{0,600}?"previous_school":"([^"]*)"/g)){
+      const nm=(m[1]+" "+m[2]).trim(); const tx=m[3].toLowerCase(); if(!seen.has(nm)){seen.add(nm); n++;}
+      for(const [id,re] of PAT){ if(re.test(tx)){ out.push(y%100+"|"+id+"|"+nm); break; } }
+    }
     cnt.push(y%100+":"+n);
   }
   const first={}; out.forEach(o=>{const [y,id,nm]=o.split("|"); const k=nm.toLowerCase(); if(!first[k]||+first[k][0]>+y) first[k]=[y,id,nm];});

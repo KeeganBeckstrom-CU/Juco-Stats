@@ -316,3 +316,14 @@ html.m .pchips .chip { padding: 6px 10px; font-size: 13px; }
 .flogo.xs { width: 14px; height: 14px; border-width: 1px; border-radius: 2px; }
 .flogo.xs .fmono { font-size: 6px; border-bottom-width: 1px; }
 html.m .cmini { height: 18px; line-height: 18px; font-size: 11px; }
+/* where they go */
+.tier { display: inline-block; padding: 1px 7px; border-radius: 2px; font-size: 12px; font-weight: 700; white-space: nowrap; border-left: 4px solid; }
+.tier.t-hi { background: #fbe3e1; color: #8a1c13; border-color: #c0392b; }
+.tier.t-mid { background: #fdf0d8; color: #7a4d00; border-color: #d68910; }
+.tier.t-lo { background: #e3f1e6; color: #1e5a2c; border-color: #2e8b47; }
+.tier.t-none { background: #e8ecf1; color: #3d4a5c; border-color: #8795a8; }
+.spark { display: inline-flex; align-items: flex-end; gap: 2px; height: 20px; vertical-align: middle; padding: 0 2px; border-bottom: 1px solid var(--rule-strong); }
+.spark i { display: block; width: 6px; background: #9fb1c8; }
+.spark i.rec { background: var(--navy); }
+.dests { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+table.stats td .dests { flex-wrap: nowrap; }

@@ -4,7 +4,7 @@
 
 ## Put it online with GitHub Pages
 1. Create a new public repository on GitHub (for example `juco-stats`).
-2. Upload every file in this folder (`index.html`, `style.css`, `app.js`, `stats.js`, `logos.js`, `commits.js`, `four-year.js`, the `four-logos` folder, plus the icon files and `site.webmanifest`) to the repository's main branch.
+2. Upload every file in this folder (`index.html`, `style.css`, `app.js`, `stats.js`, `logos.js`, `commits.js`, `four-year.js`, `transfers.js`, the `four-logos` folder, plus the icon files and `site.webmanifest`) to the repository's main branch.
 3. In the repository go to **Settings > Pages**, set **Source** to "Deploy from a branch", pick `main` and `/ (root)`, and save.
 4. After a minute the site is live at `https://<your-username>.github.io/<repo-name>/`.
 
@@ -18,6 +18,10 @@ On any player page, **Add commitment** opens a searchable list of every NCAA D1,
 
 ## Majors
 The **Majors** page lists every major with a player count; each one opens a page of every freshman with that major (listed and/or planned). Majors anywhere on the site link to that page. The Players page also filters by major group and by major type: listed + planned, listed only, or planned only ("(planned)" majors come from FieldLevel).
+
+## Where They Go
+The last menu item shows how many players each JUCO has sent to NCAA Division I, by season (2017-2027), with a tier read: **D1 pipeline** (10+ in the last three seasons), Regular D1 feeder (5-9), Occasional D1 (1-4) or None found. Each JUCO has its own page listing every player and his D1 school, and each team page has a short Where They Go box. A second table shows each D1 program's main JUCO sources.
+The data is in `transfers.js`, built from the "Previous School" field on D1 rosters in MI, OH, IN, IL and WI. Notre Dame, Northwestern and Cincinnati rosters couldn't be read, and Purdue only for 2025-2027; D1 schools outside the five states aren't included yet.
 
 ## Google search
 Every player page has a Google button that opens a new tab searching the player's name.

@@ -41,7 +41,14 @@
     el.appendChild(typeof c === "object" ? c : document.createTextNode(String(c)));
   }
   function link(href, text, cls) { return h("a", { href: "#" + href, class: cls }, text); }
-  function plink(p) { return link("p-" + p.id, p.name); }
+  function plink(p) { return [link("p-" + p.id, p.name), commitMini(p)]; }
+  // Small committed-school badge shown next to a player's name everywhere on the site.
+  function commitMini(p) {
+    var c = commitOf(p); if (!c) return null;
+    var f = fourOf(c);
+    return h("a", { href: "#p-" + p.id, class: "cmini" + (f ? "" : " other"), title: "Committed to " + c, "aria-label": "Committed to " + c, style: f ? "--c1:" + f.c1 + ";--c2:" + f.c2 : null },
+      f ? fourLogo(f, "xs") : null, h("span", null, f ? f.short : c));
+  }
   function tlink(s, short) { return link("t-" + s.id, short ? s.short : s.name); }
   var SVGNS = "http://www.w3.org/2000/svg";
   var ICONS = {
@@ -446,7 +453,7 @@
     var out = [head];
     if (favP.length) {
       var rows = favP.map(function (p) { return { p: p, b: B[p.id], r: PI[p.id] }; });
-      out.push(table({ id: "favp", title: "Favorite Players", file: "favorite-players", cols: [C.fname, C.school, C.cls, C.pos, C.bt, C.home, C.hs, C.major,
+      out.push(table({ id: "favp", title: "Favorite Players", file: "favorite-players", cols: [C.fname, C.school, C.cls, C.pos, C.bt, C.home, C.hs, C.major, C.commit,
         { k: "_line", l: "Batting", t: "BA/OBP/SLG, HR, AB", cls: "l", nosort: true, v: function (r) { return r.b ? r3(r.b.BA) + "/" + r3(r.b.OBP) + "/" + r3(r.b.SLG) + ", " + r.b.HR + " HR, " + r.b.AB + " AB" : ""; } },
         { k: "_pline", l: "Pitching", t: "ERA, IP, SO, BB", cls: "l", nosort: true, v: function (r) { return r.r ? f2(r.r.ERA) + " ERA, " + r.r.IP + " IP, " + r.r.SO + " SO, " + r.r.BB + " BB" : ""; } },
         { k: "_sc", l: "Score", t: "Best composite score (hitting or pitching)", v: function (r) { var a = r.b && r.b.score, c = r.r && r.r.score; var m = Math.max(a == null ? -1 : a, c == null ? -1 : c); return m < 0 ? "" : m.toFixed(1); }, sortv: function (r) { return Math.max((r.b && r.b.score) || 0, (r.r && r.r.score) || 0); } }],
@@ -510,7 +517,7 @@
         h("p", null, h("strong", null, "Colors: "), h("span", { class: "swatch", style: "background:" + s.c1 }), s.c1 + "  ", h("span", { class: "swatch", style: "background:" + s.c2 }), s.c2),
         h("div", { class: "teambar", style: "background:linear-gradient(90deg," + s.c1 + " 70%," + s.c2 + " 70%)" })));
     return [crumbs([["Home", "home"], ["Teams", "teams"], [s.state, "lg-" + slug(s.state)], [s.name]]), head,
-      table({ id: "tr-" + id, title: "Freshman Roster", note: "From team rosters, The Baseball Cube and PBR. \"(planned)\" majors come from the player's FieldLevel profile", file: slug(s.short) + "-roster", cols: [C.no, C.fname, C.cls, C.pos, C.bt, C.home, C.hs, C.major, C.prev], rows: rosterOf(id), sort: { k: "_name", dir: 1 } }),
+      table({ id: "tr-" + id, title: "Freshman Roster", note: "From team rosters, The Baseball Cube and PBR. \"(planned)\" majors come from the player's FieldLevel profile", file: slug(s.short) + "-roster", cols: [C.no, C.fname, C.cls, C.pos, C.bt, C.home, C.hs, C.major, C.prev, C.commit], rows: rosterOf(id), sort: { k: "_name", dir: 1 } }),
       table({ id: "tb-" + id, title: "Freshman Batting", note: "Turquoise marks the team leader · rate leaders need 40 AB", file: slug(s.short) + "-batting", leaders: "bat", cols: [C.no, C.fname, C.cls, C.pos].concat(BAT, [C.score]), rows: bat, sort: { k: "PA", dir: -1 }, foot: batTotals(bat) }),
       table({ id: "tp-" + id, title: "Freshman Pitching", note: "Rate leaders need 15 IP", file: slug(s.short) + "-pitching", leaders: "pit", cols: [C.no, C.fname, C.cls].concat(PIT, [C.score]), rows: pit, sort: { k: "outs", dir: -1 }, foot: pitTotals(pit) })];
   }

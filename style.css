@@ -310,3 +310,9 @@ html.m .pchips .chip { padding: 6px 10px; font-size: 13px; }
 .majcard { display: flex; flex-direction: column; padding: 8px 10px; border: 1px solid var(--rule); border-left: 4px solid var(--navy); color: var(--ink); background: #f4f6f9; }
 .majcard:hover { text-decoration: none; background: #e6edf5; }
 .majcard small { color: var(--muted); font-size: 12px; }
+/* committed badge next to player names */
+.cmini { display: inline-flex; align-items: center; gap: 3px; margin-left: 5px; padding: 0 5px 0 1px; height: 16px; border-radius: 2px; background: var(--c1, #4a5563); border-left: 3px solid var(--c2, #9aa5b1); color: #fff !important; font-size: 10px; font-weight: 700; line-height: 16px; vertical-align: 1px; white-space: nowrap; text-decoration: none !important; }
+.cmini.other { padding-left: 5px; }
+.flogo.xs { width: 14px; height: 14px; border-width: 1px; border-radius: 2px; }
+.flogo.xs .fmono { font-size: 6px; border-bottom-width: 1px; }
+html.m .cmini { height: 18px; line-height: 18px; font-size: 11px; }

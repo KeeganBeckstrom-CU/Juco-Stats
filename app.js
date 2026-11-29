@@ -59,6 +59,47 @@
     if (p.ig) w.appendChild(h("a", { href: "https://instagram.com/" + p.ig, class: "sig", target: "_blank", rel: "noopener", title: "@" + p.ig + " on Instagram", "aria-label": p.name + " on Instagram" }, icon("ig"), big ? "@" + p.ig : null));
     return w;
   }
+  // ---------- commitments ----------
+  // Saved commitments live in commits.js (window.COMMITS = { "player-id": "School" }).
+  // Edits made on a player page are kept in this browser until they are copied into commits.js.
+  var COMMITKEY = "juco-commits-v1";
+  var BASE_COMMITS = window.COMMITS || {};
+  var LOCAL_COMMITS = (function () { try { return JSON.parse(localStorage.getItem(COMMITKEY) || "{}") || {}; } catch (e) { return {}; } })();
+  function commitOf(p) { var v = Object.prototype.hasOwnProperty.call(LOCAL_COMMITS, p.id) ? LOCAL_COMMITS[p.id] : BASE_COMMITS[p.id]; return v ? String(v).trim() : ""; }
+  function setCommit(id, v) {
+    v = String(v || "").trim();
+    if (v === (BASE_COMMITS[id] || "")) delete LOCAL_COMMITS[id]; else LOCAL_COMMITS[id] = v;
+    try { localStorage.setItem(COMMITKEY, JSON.stringify(LOCAL_COMMITS)); } catch (e) {}
+  }
+  function commitsFile() {
+    var all = {}; Object.keys(BASE_COMMITS).forEach(function (k) { if (BASE_COMMITS[k]) all[k] = BASE_COMMITS[k]; });
+    Object.keys(LOCAL_COMMITS).forEach(function (k) { if (LOCAL_COMMITS[k]) all[k] = LOCAL_COMMITS[k]; else delete all[k]; });
+    var keys = Object.keys(all).sort();
+    return "window.COMMITS = {\n" + keys.map(function (k) { return "  " + JSON.stringify(k) + ": " + JSON.stringify(all[k]); }).join(",\n") + "\n};\n";
+  }
+  function googleBtn(p) {
+    return h("a", { class: "btn gbtn", href: "https://www.google.com/search?q=" + encodeURIComponent('"' + p.name + '"'), target: "_blank", rel: "noopener noreferrer", title: "Search Google for " + p.name }, "Google " + p.name);
+  }
+  function commitBox(p) {
+    var wrap = h("div", { class: "commit" });
+    function show() {
+      var c = commitOf(p);
+      wrap.replaceChildren(h("strong", null, "Committed to: "), c ? h("span", { class: "ctag" }, c) : h("span", { class: "unq" }, "Not committed / unknown"), " ",
+        h("button", { class: "btn", type: "button", onclick: edit }, c ? "Edit" : "Add commitment"));
+    }
+    function edit() {
+      var inp = h("input", { type: "text", value: commitOf(p), placeholder: "School he committed to", "aria-label": "School " + p.name + " committed to" });
+      var save = function () { setCommit(p.id, inp.value); toast(inp.value.trim() ? "Commitment saved" : "Commitment cleared"); show(); };
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); if (e.key === "Escape") show(); });
+      wrap.replaceChildren(h("strong", null, "Committed to: "), inp, " ",
+        h("button", { class: "btn", type: "button", onclick: save }, "Save"), " ",
+        h("button", { class: "btn", type: "button", onclick: function () { inp.value = ""; save(); } }, "Clear"), " ",
+        h("button", { class: "btn", type: "button", onclick: show }, "Cancel"));
+      inp.focus();
+    }
+    show(); return wrap;
+  }
+
   function logo(s, size) {
     var box = h("span", { class: size === "mini" ? "mini" : "logo" });
     function mono() { return h("span", { class: "mono", style: "background:" + s.c1 + ";border-bottom:4px solid " + s.c2 }, s.short.replace(/[^A-Za-z0-9&]/g, "").slice(0, 4)); }
@@ -87,6 +128,7 @@
     home: { k: "_home", l: "Hometown", t: "Hometown", cls: "l", v: function (r) { return r.p.home === "NA" ? "" : r.p.home; }, asc: true },
     hs: { k: "_hs", l: "High School", t: "High school", cls: "l", v: function (r) { return r.p.hs === "NA" ? "" : r.p.hs; }, asc: true },
     major: { k: "_major", l: "Major", t: "Major / program of study", cls: "l", v: function (r) { return r.p.major === "NA" ? "" : r.p.major; }, asc: true },
+    commit: { k: "_commit", l: "Committed", t: "School the player has committed to", cls: "l", v: function (r) { return commitOf(r.p); }, cell: function (r) { var c = commitOf(r.p); return c ? h("span", { class: "ctag" }, c) : ""; }, asc: true },
     prev: { k: "_prev", l: "Prev. School", t: "Previous college", cls: "l", v: function (r) { return r.p.prev === "NA" ? "" : r.p.prev; }, asc: true },
     cls: { k: "_cls", l: "Cls", t: "Class (FR, redshirt FR, or first year where class isn't published)", cls: "l", v: function (r) { return r.p.cls; }, asc: true },
     pos: { k: "_pos", l: "Pos", t: "Position", cls: "l", v: function (r) { return r.p.pos === "NA" ? "" : r.p.pos; }, asc: true },
@@ -364,7 +406,7 @@
         " · #" + d.n + " in ", link("d-" + s.dslug, s.div), " · #" + st.n + " in ", link("rankings", s.state), " · #" + a.n + " of " + a.of + " overall"));
     });
     var head = h("div", { class: "pagehead" }, logo(s),
-      h("div", { class: "meta" }, h("h1", null, p.name, " ", star("p", p.id, p.name)), socials(p, true), bio, rankBits,
+      h("div", { class: "meta" }, h("h1", null, p.name, " ", star("p", p.id, p.name)), h("div", { class: "plinks" }, socials(p, true), googleBtn(p)), bio, commitBox(p), rankBits,
         h("dl", { class: "summary" }, sum.map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, x[1])); })),
         h("div", { class: "teambar", style: "background:linear-gradient(90deg," + s.c1 + " 70%," + s.c2 + " 70%)" })));
     var out = [crumbs([["Home", "home"], [s.state, "lg-" + slug(s.state)], [s.name, "t-" + s.id], [p.name]]), head];
@@ -492,7 +534,7 @@
       h("h2", { style: "font-size:22px;margin:0 0 10px" }, "Pitching"), h("div", { class: "grid" }, LB.filter(function (d) { return d.src === "pit"; }).map(function (d) { return leaderBox(d, fn, 10); }))];
   }
 
-  var plUI = { letter: "All", state: "all", role: "all", major: "all" };
+  var plUI = { letter: "All", state: "all", role: "all", major: "all", mtype: "both", commit: "all" };
   // A major can sit in more than one group ("Business / Exercise Science").
   var MAJOR_GROUPS = [
     ["Business", /business|financ|account|sales|entrepreneur|supply chain|industry management|(^|[^s] )marketing|^marketing/i],
@@ -512,6 +554,11 @@
     var g = MAJOR_GROUPS.filter(function (x) { return x[1].test(p.major); }).map(function (x) { return x[0]; });
     return g.length ? g : ["Communications, Arts & General Studies"];
   }
+  function isPlanned(p) { return /\(planned\)/i.test(p.major || ""); }
+  function majorTypeOk(p) {
+    if (plUI.mtype === "both" || !p.major || p.major === "NA") return true;
+    return plUI.mtype === "planned" ? isPlanned(p) : !isPlanned(p);
+  }
   function pagePlayers() {
     setNav("players"); document.title = "Players | " + SITE;
     var letters = ["All"].concat("ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""));
@@ -522,9 +569,12 @@
       if (plUI.role === "bat" && !B[p.id]) return false;
       if (plUI.role === "pit" && !PI[p.id]) return false;
       if (plUI.major !== "all" && majorGroups(p).indexOf(plUI.major) < 0) return false;
+      if (plUI.mtype !== "both" && (!p.major || p.major === "NA" || !majorTypeOk(p))) return false;
+      if (plUI.commit === "yes" && !commitOf(p)) return false;
+      if (plUI.commit === "no" && commitOf(p)) return false;
       return true;
     }).map(function (p) { return { p: p, b: B[p.id], r: PI[p.id] }; });
-    var cols = [C.fname, C.school, C.cls, C.pos, C.bt, C.home, C.hs, C.major,
+    var cols = [C.fname, C.school, C.cls, C.pos, C.bt, C.home, C.hs, C.major, C.commit,
       { k: "_role", l: "Role", t: "Batting and/or pitching lines", cls: "l", v: function (r) { return (r.b ? "Bat" : "") + (r.b && r.r ? " / " : "") + (r.r ? "Pitch" : ""); }, asc: true },
       { k: "_line", l: "Line", t: "Key stats", cls: "l", nosort: true, v: function (r) { return (r.b ? r3(r.b.BA) + "/" + r3(r.b.OBP) + "/" + r3(r.b.SLG) : "") + (r.b && r.r ? "; " : "") + (r.r ? f2(r.r.ERA) + " ERA, " + r.r.IP + " IP" : ""); } }];
     cols.forEach(function (c) { if (!c.cell && c.v) c.cell = c.v; });
@@ -535,7 +585,10 @@
           h("label", { for: "pl-state" }, "State "), h("select", { id: "pl-state", onchange: function (e) { plUI.state = e.target.value; render(); } }, [["all", "All"]].concat(STATES.map(function (s) { return [s, s]; })).map(function (o) { return h("option", { value: o[0], selected: plUI.state === o[0] }, o[1]); })),
           h("label", { for: "pl-role" }, "Role "), h("select", { id: "pl-role", onchange: function (e) { plUI.role = e.target.value; render(); } }, [["all", "All"], ["bat", "Hitters"], ["pit", "Pitchers"]].map(function (o) { return h("option", { value: o[0], selected: plUI.role === o[0] }, o[1]); })),
           h("label", { for: "pl-major" }, "Major "), h("select", { id: "pl-major", onchange: function (e) { plUI.major = e.target.value; render(); } }, [h("option", { value: "all", selected: plUI.major === "all" }, "All majors")].concat(MAJOR_GROUPS.map(function (x) { return x[0]; }).concat([NO_MAJOR]).map(function (g) { var n = players.filter(function (p) { return majorGroups(p).indexOf(g) >= 0; }).length; return h("option", { value: g, selected: plUI.major === g }, g + " (" + n + ")"); }))),
-          h("span", { class: "unq" }, rows.length + " shown")))),
+          h("label", { for: "pl-mtype" }, "Major type "), h("select", { id: "pl-mtype", onchange: function (e) { plUI.mtype = e.target.value; render(); } }, [["both", "Listed + planned"], ["listed", "Listed only"], ["planned", "Planned only"]].map(function (o) { return h("option", { value: o[0], selected: plUI.mtype === o[0] }, o[1]); })),
+          h("label", { for: "pl-commit" }, "Commitment "), h("select", { id: "pl-commit", onchange: function (e) { plUI.commit = e.target.value; render(); } }, [["all", "All"], ["yes", "Committed (" + players.filter(function (p) { return commitOf(p); }).length + ")"], ["no", "Not committed"]].map(function (o) { return h("option", { value: o[0], selected: plUI.commit === o[0] }, o[1]); })),
+          h("span", { class: "unq" }, rows.length + " shown"),
+          Object.keys(LOCAL_COMMITS).length ? h("button", { class: "btn", type: "button", title: "Copy every commitment, including ones added in this browser, as a new commits.js file", onclick: function () { var t = commitsFile(); if (navigator.clipboard && navigator.clipboard.writeText && !FRAMED) navigator.clipboard.writeText(t).then(function () { toast("commits.js copied"); }, function () { showCsv(t); }); else showCsv(t); } }, "Copy commits.js (" + Object.keys(LOCAL_COMMITS).length + (Object.keys(LOCAL_COMMITS).length === 1 ? " new edit)" : " new edits)")) : null))),
       table({ id: "players", title: "Player Index", cols: cols, rows: rows, sort: { k: "_name", dir: 1 }, file: "players" })];
   }
 

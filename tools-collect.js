@@ -1,0 +1,25 @@
+async function collect(tag, tpls, yrs){
+  const out=[]; const cnt=[];
+  for (const y of yrs){
+    let best=null;
+    for (const tpl of tpls){
+      let t=""; try{ const r=await fetch(tpl.replace("{Y}",y).replace("{Y1}",y-1).replace("{YY}",String(y).slice(2))); if(r.ok) t=await r.text(); }catch(e){}
+      if(!t) continue;
+      const d=new DOMParser().parseFromString(t,"text/html");
+      const title=(d.title||"").slice(0,60);
+      const cards=[...d.querySelectorAll(".sidearm-roster-player,.s-person-card,li.sidearm-roster-list-item,.roster-card,li.roster-list-item,tbody tr")];
+      const seen=new Set(); const P=[];
+      cards.forEach(c=>{
+        const nmEl=c.querySelector(".roster-list-item__title,.sidearm-roster-player-name a,.s-person-details__personal-single-line,h3 a,h3,a[href*='roster/'],th a,td a");
+        let nm=(nmEl?nmEl.textContent:"").replace(/Jersey Number \d+/gi,"").replace(/\s+/g," ").trim(); if(!nm||nm.length>40||seen.has(nm)) return; seen.add(nm);
+        P.push([y,nm,c.textContent.replace(/\s+/g," ").replace(nm,"").trim().slice(0,180)]);
+      });
+      for (const m of t.matchAll(/"first_name":"([^"]*)","last_name":"([^"]*)","hometown":"([^"]*)","highschool":"([^"]*)"/g)){ const nm=(m[1]+" "+m[2]).trim(); if(!seen.has(nm)){seen.add(nm); P.push([y,nm,m[3]+" / "+m[4]]);} }
+      if(!best||P.length>best.P.length) best={P,title};
+    }
+    if(best){ out.push(...best.P); cnt.push(y%100+":"+best.P.length+(best.title.includes(String(y))||best.title.includes(String(y-1)+"-")?"":"?")); } else cnt.push(y%100+":x");
+  }
+  const blob=new Blob([JSON.stringify({tag,host:location.host,players:out})],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="juco-rosters-"+tag+".json"; document.body.appendChild(a); a.click(); a.remove();
+  return tag+" "+cnt.join(" ")+" n="+out.length;
+}

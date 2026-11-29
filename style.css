@@ -271,7 +271,42 @@ html.m .csvbox textarea { height: 140px !important; font-size: 13px !important; 
 .plinks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 6px; }
 .plinks .soc.big { margin: 0; }
 .gbtn { display: inline-flex; align-items: center; text-decoration: none; }
-.commit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0 8px; font-size: 14px; }
+.commit { display: block; margin: 4px 0 8px; font-size: 14px; }
 .commit input { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--rule-strong); border-radius: 2px; min-width: 200px; }
-.ctag { display: inline-block; padding: 1px 7px; border-radius: 2px; background: var(--teal-soft); border: 1px solid var(--teal); font-weight: 700; font-size: 12px; white-space: nowrap; }
 html.m .commit input { font-size: 16px; padding: 8px; }
+
+/* committed-school badges and picker */
+.ctag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 2px; border-radius: 3px; background: var(--c1, #33475b); border-left: 4px solid var(--c2, #9aa5b1); color: #fff; font-weight: 700; font-size: 12px; white-space: nowrap; line-height: 20px; }
+.ctag.other { background: #4a5563; border-left-color: #9aa5b1; padding-left: 8px; }
+.flogo { flex: 0 0 auto; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; background: #e9edf2; border: 2px solid var(--c1, #9aa5b1); box-sizing: border-box; overflow: hidden; }
+.flogo img { max-width: 86%; max-height: 86%; object-fit: contain; display: block; }
+.flogo.sm { width: 20px; height: 20px; border-width: 1px; border-radius: 3px; }
+.fmono { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--c1, #33475b); color: #fff; font: 700 11px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .3px; border-bottom: 3px solid var(--c2, #9aa5b1); box-sizing: border-box; }
+.flogo.sm .fmono { font-size: 8px; border-bottom-width: 2px; }
+.crow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.picker { margin-top: 8px; border: 1px solid var(--rule-strong); border-top: 3px solid var(--navy); background: #f4f6f9; padding: 8px; max-width: 560px; }
+.phead { display: flex; gap: 6px; }
+.phead input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--rule-strong); border-radius: 2px; }
+.pchips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 8px 0 6px; }
+.pchips .chip { margin: 0; padding: 2px 8px; font-size: 12px; }
+.pchips .chip[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.plab { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin: 0 2px 0 6px; }
+.plab:first-child { margin-left: 0; }
+.plist { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--rule); background: #fbfcfd; }
+.popt { width: 100%; display: flex; align-items: center; gap: 8px; padding: 4px 8px; font: inherit; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule); border-left: 4px solid var(--c1, transparent); cursor: pointer; color: var(--ink); }
+.popt:hover, .popt:focus { background: #e6edf5; outline: none; }
+.popt[aria-selected="true"] { background: #dde7f2; }
+.pname { display: flex; flex-direction: column; min-width: 0; }
+.pname b { font-size: 13px; }
+.pname small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pother-btn { border-left-color: var(--navy); }
+.pother { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pother input { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--rule-strong); border-radius: 2px; min-width: 220px; }
+html.m .phead input, html.m .pother input { font-size: 16px; padding: 8px; }
+html.m .popt { padding: 8px; }
+html.m .pchips .chip { padding: 6px 10px; font-size: 13px; }
+/* majors */
+.majgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 12px 0 24px; }
+.majcard { display: flex; flex-direction: column; padding: 8px 10px; border: 1px solid var(--rule); border-left: 4px solid var(--navy); color: var(--ink); background: #f4f6f9; }
+.majcard:hover { text-decoration: none; background: #e6edf5; }
+.majcard small { color: var(--muted); font-size: 12px; }

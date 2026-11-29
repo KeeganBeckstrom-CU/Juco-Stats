@@ -80,24 +80,100 @@
   function googleBtn(p) {
     return h("a", { class: "btn gbtn", href: "https://www.google.com/search?q=" + encodeURIComponent('"' + p.name + '"'), target: "_blank", rel: "noopener noreferrer", title: "Search Google for " + p.name }, "Google " + p.name);
   }
+  // ---------- four-year schools (commitment picker) ----------
+  var FOUR = window.FOUR || [];
+  var FOUR_BY_NAME = {}; FOUR.forEach(function (f) { FOUR_BY_NAME[f.name.toLowerCase()] = f; });
+  var DIV_LABEL = { D1: "NCAA D1", D2: "NCAA D2", D3: "NCAA D3", NAIA: "NAIA" };
+  var ST_AB = { MI: "Michigan", OH: "Ohio", IN: "Indiana", IL: "Illinois", WI: "Wisconsin" };
+  function fourOf(name) { return name ? FOUR_BY_NAME[String(name).toLowerCase()] || null : null; }
+  function fourLogo(f, cls) {
+    var box = h("span", { class: "flogo " + (cls || ""), style: "--c1:" + f.c1 + ";--c2:" + f.c2 });
+    function mono() { box.replaceChildren(h("span", { class: "fmono" }, f.short.replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase())); }
+    if (f.logo) { var img = h("img", { src: f.logo, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }); img.onerror = mono; box.appendChild(img); } else mono();
+    return box;
+  }
+  // A committed school as a badge in the school's colors (or a plain tag for "Other" schools).
+  function commitTag(name) {
+    if (!name) return "";
+    var f = fourOf(name);
+    if (!f) return h("span", { class: "ctag other", title: "Other school" }, name);
+    return h("span", { class: "ctag", style: "--c1:" + f.c1 + ";--c2:" + f.c2, title: f.name + " " + f.mascot + " · " + DIV_LABEL[f.div] + " · " + f.conf + " · " + ST_AB[f.state] }, fourLogo(f, "sm"), f.name);
+  }
+  var pickUI = { div: "all", state: "all" };
+  function commitPicker(current, onSave, onCancel) {
+    var wrap = h("div", { class: "picker", role: "dialog", "aria-label": "Pick the school he committed to" });
+    var q = h("input", { type: "search", placeholder: "Search " + FOUR.length + " schools (name, mascot, conference, state)", "aria-label": "Search schools", autocomplete: "off" });
+    var list = h("ul", { class: "plist", role: "listbox" });
+    var chips = h("div", { class: "pchips" });
+    var otherBox = h("div", { class: "pother", hidden: true });
+    function chip(kind, val, label) {
+      return h("button", { type: "button", class: "chip", "aria-pressed": pickUI[kind] === val ? "true" : "false", onclick: function () { pickUI[kind] = val; drawChips(); draw(); q.focus(); } }, label);
+    }
+    function drawChips() {
+      chips.replaceChildren(
+        h("span", { class: "plab" }, "Level"), chip("div", "all", "All"), chip("div", "D1", "D1"), chip("div", "D2", "D2"), chip("div", "D3", "D3"), chip("div", "NAIA", "NAIA"),
+        h("span", { class: "plab" }, "State"), chip("state", "all", "All"), chip("state", "MI", "MI"), chip("state", "OH", "OH"), chip("state", "IN", "IN"), chip("state", "IL", "IL"), chip("state", "WI", "WI"));
+    }
+    function draw() {
+      var v = q.value.trim().toLowerCase();
+      var rows = FOUR.filter(function (f) {
+        if (pickUI.div !== "all" && f.div !== pickUI.div) return false;
+        if (pickUI.state !== "all" && f.state !== pickUI.state) return false;
+        if (!v) return true;
+        return (f.name + " " + f.short + " " + f.mascot + " " + f.conf + " " + ST_AB[f.state] + " " + f.state + " " + DIV_LABEL[f.div]).toLowerCase().indexOf(v) >= 0;
+      }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+      list.replaceChildren();
+      rows.forEach(function (f) {
+        list.appendChild(h("li", null, h("button", { type: "button", class: "popt", role: "option", "aria-selected": current === f.name ? "true" : "false", style: "--c1:" + f.c1 + ";--c2:" + f.c2, onclick: function () { onSave(f.name); } },
+          fourLogo(f), h("span", { class: "pname" }, h("b", null, f.name), h("small", null, f.mascot + " · " + DIV_LABEL[f.div] + " · " + f.conf + " · " + f.state)))));
+      });
+      list.appendChild(h("li", null, h("button", { type: "button", class: "popt pother-btn", onclick: function () { showOther(q.value.trim()); } },
+        h("span", { class: "flogo" }, h("span", { class: "fmono" }, "+")), h("span", { class: "pname" }, h("b", null, "Other school"), h("small", null, "Not on the list? Type it in")))));
+    }
+    function showOther(prefill) {
+      var inp = h("input", { type: "text", placeholder: "School name", "aria-label": "Other school name", value: prefill || (current && !fourOf(current) ? current : "") });
+      var save = function () { if (inp.value.trim()) onSave(inp.value.trim()); };
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); if (e.key === "Escape") { otherBox.hidden = true; q.focus(); } });
+      otherBox.replaceChildren(h("strong", null, "Other school: "), inp, " ", h("button", { class: "btn", type: "button", onclick: save }, "Save"));
+      otherBox.hidden = false; inp.focus();
+    }
+    q.addEventListener("input", draw);
+    q.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") onCancel();
+      if (e.key === "Enter") { var b = list.querySelector(".popt"); if (b) { e.preventDefault(); b.click(); } }
+    });
+    drawChips(); draw();
+    wrap.append(h("div", { class: "phead" }, q, h("button", { class: "btn", type: "button", onclick: onCancel }, "Cancel")), chips, list, otherBox);
+    setTimeout(function () { q.focus(); }, 0);
+    return wrap;
+  }
   function commitBox(p) {
     var wrap = h("div", { class: "commit" });
     function show() {
       var c = commitOf(p);
-      wrap.replaceChildren(h("strong", null, "Committed to: "), c ? h("span", { class: "ctag" }, c) : h("span", { class: "unq" }, "Not committed / unknown"), " ",
-        h("button", { class: "btn", type: "button", onclick: edit }, c ? "Edit" : "Add commitment"));
+      wrap.replaceChildren(h("div", { class: "crow" }, h("strong", null, "Committed to: "), c ? commitTag(c) : h("span", { class: "unq" }, "Not committed / unknown"), " ",
+        h("button", { class: "btn", type: "button", onclick: edit }, c ? "Change" : "Add commitment"),
+        c ? h("button", { class: "btn", type: "button", onclick: function () { setCommit(p.id, ""); toast("Commitment cleared"); show(); } }, "Clear") : null));
     }
     function edit() {
-      var inp = h("input", { type: "text", value: commitOf(p), placeholder: "School he committed to", "aria-label": "School " + p.name + " committed to" });
-      var save = function () { setCommit(p.id, inp.value); toast(inp.value.trim() ? "Commitment saved" : "Commitment cleared"); show(); };
-      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); if (e.key === "Escape") show(); });
-      wrap.replaceChildren(h("strong", null, "Committed to: "), inp, " ",
-        h("button", { class: "btn", type: "button", onclick: save }, "Save"), " ",
-        h("button", { class: "btn", type: "button", onclick: function () { inp.value = ""; save(); } }, "Clear"), " ",
-        h("button", { class: "btn", type: "button", onclick: show }, "Cancel"));
-      inp.focus();
+      wrap.replaceChildren(h("div", { class: "crow" }, h("strong", null, "Committed to: "), commitOf(p) ? commitTag(commitOf(p)) : h("span", { class: "unq" }, "pick a school")),
+        commitPicker(commitOf(p), function (v) { setCommit(p.id, v); toast("Commitment saved"); show(); }, show));
     }
     show(); return wrap;
+  }
+
+  // ---------- majors ----------
+  var MAJOR_SYN = { "sport management": "Sports Management", "math": "Mathematics", "early education": "Early Childhood Education" };
+  function majorsOf(p) {
+    if (!p.major || p.major === "NA") return [];
+    var planned = /\(planned\)/i.test(p.major);
+    return p.major.replace(/\(planned\)/ig, "").split(/\s*\/\s*|\s+or\s+|\s+-\s+|\s+and\s+/i).map(function (x) { return x.trim(); }).filter(Boolean)
+      .map(function (x) { var n = MAJOR_SYN[x.toLowerCase()] || x; return { name: n, slug: slug(n), planned: planned }; });
+  }
+  function majorLinks(p) {
+    if (!p.major || p.major === "NA") return "";
+    var m = majorsOf(p), planned = m.length && m[0].planned;
+    return [m.map(function (x, i) { return [i ? " / " : "", link("m-" + x.slug, x.name)]; }), planned ? h("span", { class: "unq" }, " (planned)") : ""];
   }
 
   function logo(s, size) {
@@ -127,8 +203,8 @@
     bt: { k: "_bt", l: "B/T", t: "Bats/Throws", cls: "l", v: function (r) { return r.p.bt === "NA" ? "" : r.p.bt; }, asc: true },
     home: { k: "_home", l: "Hometown", t: "Hometown", cls: "l", v: function (r) { return r.p.home === "NA" ? "" : r.p.home; }, asc: true },
     hs: { k: "_hs", l: "High School", t: "High school", cls: "l", v: function (r) { return r.p.hs === "NA" ? "" : r.p.hs; }, asc: true },
-    major: { k: "_major", l: "Major", t: "Major / program of study", cls: "l", v: function (r) { return r.p.major === "NA" ? "" : r.p.major; }, asc: true },
-    commit: { k: "_commit", l: "Committed", t: "School the player has committed to", cls: "l", v: function (r) { return commitOf(r.p); }, cell: function (r) { var c = commitOf(r.p); return c ? h("span", { class: "ctag" }, c) : ""; }, asc: true },
+    major: { k: "_major", l: "Major", t: "Major / program of study (click one to see every player with that major)", cls: "l", v: function (r) { return r.p.major === "NA" ? "" : r.p.major; }, cell: function (r) { return majorLinks(r.p); }, asc: true },
+    commit: { k: "_commit", l: "Committed", t: "School the player has committed to", cls: "l", v: function (r) { return commitOf(r.p); }, cell: function (r) { return commitTag(commitOf(r.p)); }, asc: true },
     prev: { k: "_prev", l: "Prev. School", t: "Previous college", cls: "l", v: function (r) { return r.p.prev === "NA" ? "" : r.p.prev; }, asc: true },
     cls: { k: "_cls", l: "Cls", t: "Class (FR, redshirt FR, or first year where class isn't published)", cls: "l", v: function (r) { return r.p.cls; }, asc: true },
     pos: { k: "_pos", l: "Pos", t: "Position", cls: "l", v: function (r) { return r.p.pos === "NA" ? "" : r.p.pos; }, asc: true },
@@ -392,7 +468,7 @@
     function line(lbl, v) { if (v && v !== "NA") bio.push(h("p", null, h("strong", null, lbl + ": "), v)); }
     line("Position", p.pos); line("Bats/Throws", p.bt); line("Class", p.cls + " (2025-26)");
     bio.push(h("p", null, h("strong", null, "School: "), tlink(s), " (" + s.div + ", " + s.state + ")"));
-    line("High School", p.hs); line("Hometown", p.home); line("Previous School", p.prev); line("Major", p.major);
+    line("High School", p.hs); line("Hometown", p.home); line("Previous School", p.prev); if (p.major && p.major !== "NA") bio.push(h("p", null, h("strong", null, "Major: "), majorLinks(p)));
     if (p.no) line("Uniform", "#" + p.no);
     var sum = [];
     if (b) sum.push(["G", b.G], ["AB", b.AB], ["H", b.H], ["HR", b.HR], ["BA", r3(b.BA)], ["OBP", r3(b.OBP)], ["SLG", r3(b.SLG)], ["OPS", r3(b.OPS)]);
@@ -618,6 +694,38 @@
           h("li", null, "Overall records are left off for Illinois Valley, Kennedy-King, Lewis and Clark, Moraine Valley and Waubonsee because the published overall record doesn't match the games played; their region record is shown instead.")))];
   }
 
+  function majorIndex() {
+    var M = {};
+    players.forEach(function (p) { majorsOf(p).forEach(function (m) { var e = M[m.slug] || (M[m.slug] = { name: m.name, slug: m.slug, n: 0, planned: 0 }); e.n++; if (m.planned) e.planned++; }); });
+    return Object.keys(M).map(function (k) { return M[k]; });
+  }
+  var mjUI = { sort: "n" };
+  function pageMajors() {
+    setNav("majors"); document.title = "Majors | " + SITE;
+    var L = majorIndex().sort(mjUI.sort === "n" ? function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); } : function (a, b) { return a.name.localeCompare(b.name); });
+    var listed = players.filter(function (p) { return p.major && p.major !== "NA"; }).length;
+    return [crumbs([["Home", "home"], ["Majors"]]),
+      h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Majors"),
+        h("p", { class: "lede" }, L.length + " majors across " + listed + " freshmen with a listed or planned major. Pick one to see every player with it. A player with two majors (\"Business / Finance\") shows under both."),
+        h("div", { class: "chips" }, h("button", { class: "chip", type: "button", "aria-pressed": mjUI.sort === "n" ? "true" : "false", onclick: function () { mjUI.sort = "n"; render(); } }, "Most players"), h("button", { class: "chip", type: "button", "aria-pressed": mjUI.sort === "az" ? "true" : "false", onclick: function () { mjUI.sort = "az"; render(); } }, "A to Z")))),
+      h("div", { class: "majgrid" }, L.map(function (m) { return h("a", { href: "#m-" + m.slug, class: "majcard" }, h("b", null, m.name), h("small", null, m.n + " player" + (m.n === 1 ? "" : "s") + (m.planned ? " · " + m.planned + " planned" : ""))); }))];
+  }
+  var mUI = { mtype: "both" };
+  function pageMajor(ms) {
+    var M = majorIndex().filter(function (m) { return m.slug === ms; })[0]; if (!M) return notFound();
+    setNav("majors"); document.title = M.name + " Majors | " + SITE;
+    var rows = players.filter(function (p) { return majorsOf(p).some(function (m) { return m.slug === ms && (mUI.mtype === "both" || (mUI.mtype === "planned") === m.planned); }); }).map(function (p) { return { p: p, b: B[p.id], r: PI[p.id] }; });
+    var cols = [C.fname, C.school, C.cls, C.pos, C.bt, C.home, C.major, C.commit,
+      { k: "_line", l: "Line", t: "Key stats", cls: "l", nosort: true, v: function (r) { return (r.b ? r3(r.b.BA) + "/" + r3(r.b.OBP) + "/" + r3(r.b.SLG) : "") + (r.b && r.r ? "; " : "") + (r.r ? f2(r.r.ERA) + " ERA, " + r.r.IP + " IP" : ""); } },
+      { k: "_sc", l: "Score", t: "Best composite score (hitting or pitching)", v: function (r) { var a = r.b && r.b.score, c = r.r && r.r.score; var m = Math.max(a == null ? -1 : a, c == null ? -1 : c); return m < 0 ? "" : m.toFixed(1); }, sortv: function (r) { return Math.max((r.b && r.b.score) || 0, (r.r && r.r.score) || 0); } }];
+    cols.forEach(function (c) { if (!c.cell && c.v) c.cell = c.v; });
+    return [crumbs([["Home", "home"], ["Majors", "majors"], [M.name]]),
+      h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, M.name),
+        h("p", { class: "lede" }, M.n + " freshm" + (M.n === 1 ? "an" : "en") + (M.planned ? ", " + M.planned + " of them planned (from FieldLevel)" : "") + "."),
+        h("div", { class: "filters" }, h("label", { for: "m-type" }, "Major type "), h("select", { id: "m-type", onchange: function (e) { mUI.mtype = e.target.value; render(); } }, [["both", "Listed + planned"], ["listed", "Listed only"], ["planned", "Planned only"]].map(function (o) { return h("option", { value: o[0], selected: mUI.mtype === o[0] }, o[1]); })), h("span", { class: "unq" }, rows.length + " shown"), link("majors", "All majors")))),
+      table({ id: "major-" + ms, title: M.name + " Players", cols: cols, rows: rows, sort: { k: "_sc", dir: -1 }, file: ms + "-players" })];
+  }
+
   function pageGlossary() {
     setNav("glossary"); document.title = "Glossary | " + SITE;
     var dl = h("dl", { class: "glossary" });
@@ -647,6 +755,8 @@
     var hsh = decodeURIComponent(location.hash.replace(/^#/, ""));
     if (!hsh || hsh === "home") return pageHome();
     if (hsh === "players") return pagePlayers();
+    if (hsh === "majors") return pageMajors();
+    if (hsh.indexOf("m-") === 0) return pageMajor(hsh.slice(2));
     if (hsh === "sources") return pageSources();
     if (hsh === "teams") return pageTeams();
     if (hsh === "leaders") return pageLeaders();

@@ -4,7 +4,7 @@
 
 ## Put it online with GitHub Pages
 1. Create a new public repository on GitHub (for example `juco-stats`).
-2. Upload every file in this folder (`index.html`, `style.css`, `app.js`, `stats.js`, `logos.js`, `commits.js`, plus the icon files and `site.webmanifest`) to the repository's main branch.
+2. Upload every file in this folder (`index.html`, `style.css`, `app.js`, `stats.js`, `logos.js`, `commits.js`, `four-year.js`, the `four-logos` folder, plus the icon files and `site.webmanifest`) to the repository's main branch.
 3. In the repository go to **Settings > Pages**, set **Source** to "Deploy from a branch", pick `main` and `/ (root)`, and save.
 4. After a minute the site is live at `https://<your-username>.github.io/<repo-name>/`.
 
@@ -12,11 +12,12 @@
 Each player in `stats.js` can carry `x` (X handle) and `ig` (Instagram handle). They show as icons next to the player's name and as buttons on the player page. Handles came from PBR profiles, SportsRecruits profiles, and X profiles whose bio names the player's college or high school.
 
 ## Commitments
-`commits.js` lists players who have committed to another school, one line per player: `"player-id": "School name",` (the id is the end of the player's page link, e.g. `#p-gavin-crowley-hfc`). Commitments show on the player page and in the Committed column on the Players page, which also has a Commitment filter.
-On any player page, **Add commitment** saves a school in that browser right away. Those edits are only on that device until they are added to `commits.js`: the Players page shows a **Copy commits.js** button that copies the full file, including browser edits, ready to paste over `commits.js` and push.
+`commits.js` lists players who have committed to another school, one line per player: `"player-id": "School name",` (the id is the end of the player's page link, e.g. `#p-gavin-crowley-hfc`). Use the school's name exactly as it appears in `four-year.js` to get its logo and colors; any other name shows as an "Other" school.
+On any player page, **Add commitment** opens a searchable list of every NCAA D1, D2, D3 and NAIA baseball program in Michigan, Ohio, Indiana, Illinois and Wisconsin (filter by level and state), plus an **Other school** option to type one in. Picks save in that browser right away; the Players page's **Copy commits.js** button copies the full file, browser edits included, ready to paste over `commits.js` and push.
+`four-year.js` holds those schools (level, conference, state, team colors, logo). Logos are in `four-logos/` (from ESPN); a few link to the school's athletics site, and schools with no logo show a monogram in their colors.
 
 ## Majors
-The Players page filters by major group and by major type: listed + planned, listed only, or planned only ("(planned)" majors come from FieldLevel).
+The **Majors** page lists every major with a player count; each one opens a page of every freshman with that major (listed and/or planned). Majors anywhere on the site link to that page. The Players page also filters by major group and by major type: listed + planned, listed only, or planned only ("(planned)" majors come from FieldLevel).
 
 ## Google search
 Every player page has a Google button that opens a new tab searching the player's name.

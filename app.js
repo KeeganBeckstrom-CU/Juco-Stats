@@ -813,9 +813,9 @@
   }
   function whereNotes() {
     return h("section", { class: "infobox" }, h("h3", null, "How this was built"), h("ul", null,
-      h("li", null, "Every roster from " + XF.first + " to " + XF.last + " for the D1 and NAIA programs above (and the D2 and D3 schools listed below) was read, and a player counts when his previous school is one of these junior colleges. He is counted once, in his first season on that roster."),
+      h("li", null, "Every roster from " + XF.first + " to " + XF.last + " for the D1, D2, D3 and NAIA programs here was read, and a player counts when his previous school is one of these junior colleges. He is counted once, in his first season on that roster."),
       h("li", null, "It only sees a player's last school before that roster. A player who went JUCO to D2 to D1 counts for the D2, and his D1 roster may list the D2. Schools outside these five states are not counted."),
-      h("li", null, "D2 and D3 are being added school by school. Checked so far: " + XF.covered.filter(function (id) { var f = FOUR_BY_ID[id]; return f && (f.div === "D2" || f.div === "D3"); }).map(function (id) { return FOUR_BY_ID[id].short; }).join(", ") + ". Other D2 and D3 schools show no players yet because their rosters haven't been read."),
+      h("li", null, "D2 and D3 rosters were read the same way. Where a roster has no Previous School column, a JUCO whose name is also a town (McHenry, Oakton, Kankakee, Lorain, Alpena, Vincennes, Cuyahoga, Schoolcraft) only counts when The Baseball Cube also lists the player at that JUCO, so a hometown isn't mistaken for a junior college."),
       h("li", null, "Many NAIA rosters have no Previous School column. For those, a JUCO only shows up when the school lists it with the high school, so NAIA counts run low."),
       h("li", null, "Extra players come from The Baseball Cube: a player with the same Cube player ID on a JUCO register and, in the same or a later season, a four-year register here counts for that JUCO. Cube's JUCO registers are thin before 2022, so this mostly fills 2022 on. Grand Rapids CC rosters were also name-matched against Cube's four-year registers."),
       h("li", null, "Seasons are spring seasons: " + XF.last + " is the current " + (XF.last - 1) + "-" + String(XF.last).slice(2) + " roster."),

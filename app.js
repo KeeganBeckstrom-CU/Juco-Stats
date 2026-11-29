@@ -206,7 +206,7 @@
   }
   function noteMark(k) { return noteOf(k) ? h("span", { class: "nmark", title: noteOf(k).slice(0, 200) }, "📝") : null; }
   function googleBtn(p) {
-    return h("a", { class: "btn gbtn", href: "https://www.google.com/search?q=" + encodeURIComponent('"' + p.name + '"'), target: "_blank", rel: "noopener noreferrer", title: "Search Google for " + p.name }, "Google " + p.name);
+    return h("a", { class: "btn gbtn", href: "https://www.google.com/search?q=" + encodeURIComponent('"' + p.name + '" baseball'), target: "_blank", rel: "noopener noreferrer", title: "Search Google for " + p.name + " baseball" }, "Google " + p.name);
   }
   // ---------- four-year schools (commitment picker) ----------
   var FOUR = window.FOUR || [];

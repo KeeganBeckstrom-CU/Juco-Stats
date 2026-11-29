@@ -16,5 +16,6 @@ async function scan(tpl, yrs){
     });
     cnt.push(y%100+":"+n);
   }
-  return cnt.join(" ")+" ## "+[...new Set(out)].join(";");
+  const first={}; out.forEach(o=>{const [y,id,nm]=o.split("|"); const k=nm.toLowerCase(); if(!first[k]||+first[k][0]>+y) first[k]=[y,id,nm];});
+  return cnt.join(" ")+" ## "+Object.values(first).map(a=>a.join("|")).join(";");
 }

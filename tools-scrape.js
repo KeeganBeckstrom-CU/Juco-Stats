@@ -1,0 +1,20 @@
+const PAT=[["hfc",/henry ford (college|community|cc|c\.c)|hfcc/],["jc",/jackson (college|cc|community)/],["mcc",/macomb (cc|community|c\.c|college)/],["mott",/mott (cc|community|c\.c|college)|c\.s\. mott/],["sc",/schoolcraft/],["sc4",/st\.? clair county|st\.? clair (cc|community)|sc4/],["acc",/alpena/],["bay",/bay college|bay de noc/],["delta",/delta college|delta (cc|community)/],["grcc",/grand rapids (cc|community|c\.c|jc|junior)|grcc/],["mmc",/mid[- ]michigan/],["mcc-j",/muskegon (cc|community|c\.c)/],["gocc",/glen oaks/],["kvcc",/kalamazoo valley|kvcc/],["kcc",/kellogg (cc|community|c\.c)/],["lmc",/lake michigan (college|cc)/],["lcc",/lansing (cc|community|c\.c)/],["mua",/ancilla/],["vu",/vincennes/],["b-s",/bryant (&|and) stratton/],["csc",/clark state/],["tri-c",/cuyahoga|tri-c\b/],["escc",/edison state (cc|community|college)|edison (cc|community)/],["lake",/lakeland (cc|community)/],["hock",/hocking/],["lccc",/lorain/],["occ",/owens (cc|community|c\.c)/],["tscc",/terra (state|cc|community)/],["ssc",/south suburban/],["mchenry",/mchenry/],["ohc",/olive[- ]harvey/],["triton",/triton (college|cc|jc)/],["kish",/kishwaukee/],["kkc",/kennedy[- ]king/],["madison",/madison (college|area tech)/],["bhc",/black hawk/],["rvc",/rock valley/],["morton",/morton (college|cc)/],["kankakee",/kankakee/],["svcc",/sauk valley/],["psc",/prairie state/],["highland",/highland (cc|community)(?!.{0,30}kan)/],["ecc",/elgin (cc|community)/],["mvcc",/moraine valley/],["matc",/milwaukee area tech|\bmatc\b/],["ivcc",/illinois valley/],["sandburg",/sandburg (college|cc)|carl sandburg college/],["clc",/college of lake county|lake county (cc|college)/],["harper",/harper (college|cc)|william rainey harper/],["jjc",/joliet (jc|junior)/],["oakton",/oakton/],["cod",/dupage/],["wcc",/waubonsee/],["jalc",/john a\.? logan/],["swic",/southwestern illinois|\bswic\b/],["lakeland",/lake land/],["wvc",/wabash valley/],["frontier",/frontier (cc|community)/],["ltc",/lincoln trail/],["rlc",/rend lake/],["kaskaskia",/kaskaskia/],["sic",/southeastern illinois/],["olney",/olney central/],["shawnee",/shawnee (cc|community)/],["heartland",/heartland (cc|community)/],["parkland",/parkland (college|cc)/],["icc",/illinois central/],["jwcc",/john wood/],["dacc",/danville area/],["llcc",/lincoln land/],["lc",/lewis (and|&) clark (cc|community|college)/],["src",/spoon river/],["wtc",/western technical/]];
+async function scan(tpl, yrs){
+  const out=[], cnt=[];
+  for (const y of yrs){
+    let t=""; try{ const r=await fetch(tpl.replace("{Y}",y).replace("{Y1}",y-1).replace("{YY}",String(y).slice(2))); if(r.ok) t=await r.text(); }catch(e){}
+    if(!t){cnt.push(y%100+":x");continue;}
+    const d=new DOMParser().parseFromString(t,"text/html");
+    let cards=[...d.querySelectorAll(".sidearm-roster-player,.s-person-card,li.sidearm-roster-list-item,.roster-card,tbody tr")];
+    const seen=new Set(); let n=0;
+    cards.forEach(c=>{
+      const nmEl=c.querySelector(".sidearm-roster-player-name a,.s-person-details__personal-single-line,h3 a,h3,a[href*='roster/'],th a,td a");
+      let nm=(nmEl?nmEl.textContent:"").replace(/\s+/g," ").trim(); if(!nm||nm.length>40) return;
+      if(seen.has(nm)) return; seen.add(nm); n++;
+      const tx=c.textContent.replace(/\s+/g," ").toLowerCase();
+      for(const [id,re] of PAT){ if(re.test(tx)){ out.push(y%100+"|"+id+"|"+nm); break; } }
+    });
+    cnt.push(y%100+":"+n);
+  }
+  return cnt.join(" ")+" ## "+[...new Set(out)].join(";");
+}

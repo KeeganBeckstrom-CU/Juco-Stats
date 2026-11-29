@@ -151,7 +151,6 @@ window.FOUR = [{"id":"notre-dame","div":"D1","name":"Notre Dame","short":"Notre 
 {"id":"defiance","div":"NAIA","name":"Defiance","short":"Defiance","mascot":"Yellow Jackets","state":"OH","conf":"WHAC","c1":"#4F2683","c2":"#FFC72C","logo":"four-logos/defiance.png"},
 {"id":"goshen","div":"NAIA","name":"Goshen","short":"Goshen","mascot":"Maple Leafs","state":"IN","conf":"Crossroads","c1":"#8B1E2D","c2":"#FFFFFF","logo":"https://goleafs.net/images/logos/site/site.png"},
 {"id":"grace","div":"NAIA","name":"Grace","short":"Grace","mascot":"Lancers","state":"IN","conf":"Crossroads","c1":"#002D72","c2":"#C8102E","logo":"https://gclancers.com/images/logos/site/site.png"},
-{"id":"holy-cross-in","div":"NAIA","name":"Holy Cross (IN)","short":"Holy Cross","mascot":"Saints","state":"IN","conf":"CCAC","c1":"#002F6C","c2":"#FFFFFF","logo":""},
 {"id":"huntington","div":"NAIA","name":"Huntington","short":"Huntington","mascot":"Foresters","state":"IN","conf":"Crossroads","c1":"#2E1A47","c2":"#F47920","logo":""},
 {"id":"indiana-tech","div":"NAIA","name":"Indiana Tech","short":"Indiana Tech","mascot":"Warriors","state":"IN","conf":"WHAC","c1":"#C8102E","c2":"#000000","logo":"https://indianatechwarriors.com/images/logos/site/site.png"},
 {"id":"iu-east","div":"NAIA","name":"IU East","short":"IU East","mascot":"Red Wolves","state":"IN","conf":"River States","c1":"#990000","c2":"#FFFFFF","logo":""},

@@ -20,8 +20,8 @@ On any player page, **Add commitment** opens a searchable list of every NCAA D1,
 The **Majors** page lists every major with a player count; each one opens a page of every freshman with that major (listed and/or planned). Majors anywhere on the site link to that page. The Players page also filters by major group and by major type: listed + planned, listed only, or planned only ("(planned)" majors come from FieldLevel).
 
 ## Where They Go
-The last menu item shows how many players each JUCO has sent to NCAA Division I, by season (2017-2027), with a tier read: **D1 pipeline** (10+ in the last three seasons), Regular D1 feeder (5-9), Occasional D1 (1-4) or None found. Each JUCO has its own page listing every player and his D1 school, and each team page has a short Where They Go box. A second table shows each D1 program's main JUCO sources.
-The data is in `transfers.js`, built from the "Previous School" field on D1 rosters in MI, OH, IN, IL and WI. Notre Dame, Northwestern and Cincinnati rosters couldn't be read, and Purdue only for 2025-2027; D1 schools outside the five states aren't included yet.
+The last menu item shows where each JUCO sends players: NCAA Division I and NAIA programs in MI, OH, IN, IL and WI, by season (2017-2027). D1 columns carry a tier read: **D1 pipeline** (10+ D1 players in the last three seasons), Regular D1 feeder (5-9), Occasional D1 (1-4) or No recent D1. NAIA columns show which NAIA programs already recruit a JUCO. Buttons switch the bars and destinations between D1, NAIA and both. Each JUCO has its own page listing every player and his school, each team page has a Where They Go box, and a second table shows each program's main JUCO sources.
+The data is in `transfers.js`, built from the previous-school field on those rosters. Gaps (unreadable roster histories, NAIA rosters without a previous-school column) are listed at the bottom of the page.
 
 ## Google search
 Every player page has a Google button that opens a new tab searching the player's name.

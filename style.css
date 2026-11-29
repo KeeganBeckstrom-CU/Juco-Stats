@@ -353,3 +353,8 @@ td .ntext, span.ntext { white-space: pre-wrap; display: block; max-width: 520px;
 .njd-d1 { background: #0e1b3d; color: #fff; border-color: #0e1b3d; }
 .njd-d2 { background: #d6f3f5; color: #08515a; border-color: #08707a; }
 .njd-d3 { background: #f1ece2; color: #5c4a20; border-color: #b59b5f; }
+.acctbtn.on { background: var(--teal); color: var(--navy); border-color: var(--teal); font-weight: 700; }
+.acctpanel { position: fixed; top: 64px; right: 16px; z-index: 50; width: min(320px, calc(100vw - 32px)); background: #fff; border: 1px solid var(--rule-strong); border-top: 4px solid var(--navy); box-shadow: 0 8px 24px rgba(14,27,61,.25); padding: 12px; font-size: 14px; }
+.acctpanel input { display: block; width: 100%; margin: 6px 0; padding: 7px 8px; font: inherit; border: 1px solid var(--rule-strong); border-radius: 3px; }
+.acctpanel .arow { display: flex; gap: 6px; margin-top: 8px; }
+.acctpanel p { margin: 4px 0; }

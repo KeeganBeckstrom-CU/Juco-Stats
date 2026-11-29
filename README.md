@@ -48,3 +48,8 @@ Every JUCO gets a placement score: each player it sent to a four-year school cou
 
 ## JUCO division
 Each junior college shows its NJCAA baseball division (D1 full scholarships, D2 tuition/fees/books, D3 no athletic aid) on its team page, team cards, player pages and Where They Go, where you can also filter by it. Source: NJCAA 2025-26 baseball division listings and the Region 4 and Region 24 standings. Bay College and Bryant & Stratton (Ohio) weren't listed and show "NJCAA ?".
+
+## Shared coach data (Supabase)
+Coaches sign in (top right, **Coach sign in**) with their Cleary PDP login. Commitments and notes then save to the PDP Supabase project and are shared by every coach; only accounts with `profiles.role = 'coach'` can read or write them. Signed out, the site works as before and edits stay in that browser (sign in and use **Upload them** to move them over).
+
+One-time setup: open the PDP project in Supabase > SQL Editor and run `supabase/juco_scouting.sql`. It adds two tables (`juco_commits`, `juco_notes`) with coach-only access and doesn't touch any existing PDP table.

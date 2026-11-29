@@ -66,15 +66,95 @@
     if (p.ig) w.appendChild(h("a", { href: "https://instagram.com/" + p.ig, class: "sig", target: "_blank", rel: "noopener", title: "@" + p.ig + " on Instagram", "aria-label": p.name + " on Instagram" }, icon("ig"), big ? "@" + p.ig : null));
     return w;
   }
+  // ---------- shared coach data (Cleary PDP Supabase) ----------
+  // Coaches sign in with their Cleary PDP login. Commitments and notes then load from and save to
+  // the juco_commits / juco_notes tables (supabase/juco_scouting.sql), shared by every coach.
+  // Signed out, everything works as before and edits stay in this browser.
+  var SB_URL = "https://bxnxbyulbjnlkydcmppn.supabase.co", SB_KEY = "sb_publishable_8H49HwXFPXTBM4KvjLSGGg_J0J2ZhGI";
+  var CLOUD = { on: false, user: null, name: "", role: "", commits: {}, notes: {}, err: "", sb: null, ready: false };
+  try { if (window.supabase && window.supabase.createClient) CLOUD.sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "juco-stats-auth" } }); } catch (e) { CLOUD.sb = null; }
+  function cloudLoad() {
+    var sb = CLOUD.sb; if (!sb || !CLOUD.user) return Promise.resolve();
+    return sb.from("profiles").select("id,full_name,role").eq("id", CLOUD.user.id).maybeSingle().then(function (r) {
+      var pr = r.data || {}; CLOUD.name = pr.full_name || CLOUD.user.email; CLOUD.role = pr.role || "";
+      if (CLOUD.role !== "coach") { CLOUD.on = false; CLOUD.err = "This account isn't a coach account, so shared notes are off."; return; }
+      return Promise.all([sb.from("juco_commits").select("player_id,school"), sb.from("juco_notes").select("note_key,body,updated_name,updated_at")]).then(function (rs) {
+        if (rs[0].error || rs[1].error) { CLOUD.on = false; CLOUD.err = "Shared tables aren't set up yet (run supabase/juco_scouting.sql)."; return; }
+        CLOUD.commits = {}; (rs[0].data || []).forEach(function (x) { CLOUD.commits[x.player_id] = x.school; });
+        CLOUD.notes = {}; (rs[1].data || []).forEach(function (x) { CLOUD.notes[x.note_key] = { t: x.body, at: String(x.updated_at || "").slice(0, 10), by: x.updated_name || "" }; });
+        CLOUD.on = true; CLOUD.err = "";
+      });
+    });
+  }
+  function cloudSave(table, row) {
+    if (!CLOUD.sb) return;
+    CLOUD.sb.from(table).upsert(row).then(function (r) { if (r.error) toast("Couldn't save to the shared database: " + r.error.message); });
+  }
+  function acctLabel() {
+    var b = document.getElementById("acctbtn"); if (!b) return;
+    b.textContent = CLOUD.user ? (CLOUD.on ? "✓ " + (CLOUD.name.split(" ")[0] || "Coach") : "Signed in") : "Coach sign in";
+    b.classList.toggle("on", !!CLOUD.on);
+  }
+  function localEditCount() { return Object.keys(LOCAL_COMMITS).length + Object.keys(LOCAL_NOTES).length; }
+  function uploadLocal() {
+    var rows = [], nr = [];
+    Object.keys(LOCAL_COMMITS).forEach(function (k) { rows.push({ player_id: k, school: LOCAL_COMMITS[k] || "", updated_name: CLOUD.name }); CLOUD.commits[k] = LOCAL_COMMITS[k] || ""; });
+    Object.keys(LOCAL_NOTES).forEach(function (k) { var t = (LOCAL_NOTES[k] || {}).t || ""; nr.push({ note_key: k, body: t, updated_name: CLOUD.name }); CLOUD.notes[k] = { t: t, at: new Date().toISOString().slice(0, 10), by: CLOUD.name }; });
+    return Promise.all([rows.length ? CLOUD.sb.from("juco_commits").upsert(rows) : null, nr.length ? CLOUD.sb.from("juco_notes").upsert(nr) : null]).then(function (rs) {
+      if (rs.some(function (r) { return r && r.error; })) { toast("Upload failed, local copies kept"); return; }
+      LOCAL_COMMITS = {}; LOCAL_NOTES = {};
+      try { localStorage.removeItem("juco-commits-v1"); localStorage.removeItem("juco-notes-v1"); } catch (e) {}
+      toast("Uploaded " + (rows.length + nr.length) + " edits"); render();
+    });
+  }
+  function acctPanel() {
+    var old = document.getElementById("acctpanel"); if (old) { old.remove(); return; }
+    var box = h("div", { class: "acctpanel", id: "acctpanel", role: "dialog", "aria-label": "Coach sign in" });
+    function close() { box.remove(); }
+    function draw() {
+      if (!CLOUD.sb) { box.replaceChildren(h("p", null, "Couldn't load the sign-in library. Check your connection and reload."), h("button", { class: "btn", type: "button", onclick: close }, "Close")); return; }
+      if (CLOUD.user) {
+        var n = localEditCount();
+        box.replaceChildren(h("p", null, h("strong", null, CLOUD.name || CLOUD.user.email)),
+          h("p", { class: "unq" }, CLOUD.on ? "Commitments and notes are shared with every Cleary coach." : (CLOUD.err || "Loading…")),
+          CLOUD.on && n ? h("p", null, n + " edit" + (n === 1 ? "" : "s") + " saved only in this browser. ", h("button", { class: "btn", type: "button", onclick: function () { uploadLocal().then(draw); } }, "Upload them")) : null,
+          h("div", { class: "arow" }, h("button", { class: "btn", type: "button", onclick: function () { CLOUD.sb.auth.signOut().then(close); } }, "Sign out"), h("button", { class: "btn", type: "button", onclick: close }, "Close")));
+        return;
+      }
+      var em = h("input", { type: "email", placeholder: "Email", autocomplete: "username" }), pw = h("input", { type: "password", placeholder: "Password", autocomplete: "current-password" }), msg = h("p", { class: "unq" }, "Use your Cleary PDP login.");
+      var f = h("form", null, em, pw, msg, h("div", { class: "arow" }, h("button", { class: "btn majback", type: "submit" }, "Sign in"), h("button", { class: "btn", type: "button", onclick: close }, "Cancel")));
+      f.addEventListener("submit", function (e) {
+        e.preventDefault(); msg.textContent = "Signing in…";
+        CLOUD.sb.auth.signInWithPassword({ email: em.value.trim(), password: pw.value }).then(function (r) { if (r.error) msg.textContent = r.error.message; });
+      });
+      box.replaceChildren(h("p", null, h("strong", null, "Coach sign in")), f); setTimeout(function () { em.focus(); }, 0);
+    }
+    CLOUD.redraw = draw; draw(); document.body.appendChild(box);
+  }
+  function cloudInit() {
+    var b = document.getElementById("acctbtn"); if (b) b.addEventListener("click", acctPanel);
+    if (!CLOUD.sb) return;
+    CLOUD.sb.auth.onAuthStateChange(function (ev, session) {
+      CLOUD.user = session ? session.user : null;
+      if (!CLOUD.user) { CLOUD.on = false; CLOUD.commits = {}; CLOUD.notes = {}; acctLabel(); if (CLOUD.ready) render(); if (CLOUD.redraw && document.getElementById("acctpanel")) CLOUD.redraw(); return; }
+      setTimeout(function () { cloudLoad().then(function () { acctLabel(); render(); if (CLOUD.redraw && document.getElementById("acctpanel")) CLOUD.redraw(); }); }, 0);
+    });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && CLOUD.on) cloudLoad().then(function () { var a = document.activeElement; if (!a || a.tagName !== "TEXTAREA") render(); }); });
+  }
+
   // ---------- commitments ----------
   // Saved commitments live in commits.js (window.COMMITS = { "player-id": "School" }).
   // Edits made on a player page are kept in this browser until they are copied into commits.js.
   var COMMITKEY = "juco-commits-v1";
   var BASE_COMMITS = window.COMMITS || {};
   var LOCAL_COMMITS = (function () { try { return JSON.parse(localStorage.getItem(COMMITKEY) || "{}") || {}; } catch (e) { return {}; } })();
-  function commitOf(p) { var v = Object.prototype.hasOwnProperty.call(LOCAL_COMMITS, p.id) ? LOCAL_COMMITS[p.id] : BASE_COMMITS[p.id]; return v ? String(v).trim() : ""; }
+  function commitOf(p) {
+    if (CLOUD.on) { var c = Object.prototype.hasOwnProperty.call(CLOUD.commits, p.id) ? CLOUD.commits[p.id] : BASE_COMMITS[p.id]; return c ? String(c).trim() : ""; }
+    var v = Object.prototype.hasOwnProperty.call(LOCAL_COMMITS, p.id) ? LOCAL_COMMITS[p.id] : BASE_COMMITS[p.id]; return v ? String(v).trim() : "";
+  }
   function setCommit(id, v) {
     v = String(v || "").trim();
+    if (CLOUD.on) { CLOUD.commits[id] = v; cloudSave("juco_commits", { player_id: id, school: v, updated_name: CLOUD.name }); return; }
     if (v === (BASE_COMMITS[id] || "")) delete LOCAL_COMMITS[id]; else LOCAL_COMMITS[id] = v;
     try { localStorage.setItem(COMMITKEY, JSON.stringify(LOCAL_COMMITS)); } catch (e) {}
   }
@@ -91,15 +171,20 @@
   var NOTEKEY = "juco-notes-v1";
   var BASE_NOTES = window.NOTES || {};
   var LOCAL_NOTES = (function () { try { return JSON.parse(localStorage.getItem(NOTEKEY) || "{}") || {}; } catch (e) { return {}; } })();
-  function noteOf(k) { var v = Object.prototype.hasOwnProperty.call(LOCAL_NOTES, k) ? (LOCAL_NOTES[k] || {}).t : BASE_NOTES[k]; return v ? String(v) : ""; }
-  function noteAt(k) { return (LOCAL_NOTES[k] || {}).at || ""; }
+  function noteOf(k) {
+    if (CLOUD.on) { var c = Object.prototype.hasOwnProperty.call(CLOUD.notes, k) ? (CLOUD.notes[k] || {}).t : BASE_NOTES[k]; return c ? String(c) : ""; }
+    var v = Object.prototype.hasOwnProperty.call(LOCAL_NOTES, k) ? (LOCAL_NOTES[k] || {}).t : BASE_NOTES[k]; return v ? String(v) : "";
+  }
+  function noteAt(k) { if (CLOUD.on) { var c = CLOUD.notes[k]; return c ? (c.at || "") + (c.by ? " by " + c.by : "") : ""; } return (LOCAL_NOTES[k] || {}).at || ""; }
   function setNote(k, v) {
     v = String(v || "").replace(/\s+$/, "");
+    if (CLOUD.on) { CLOUD.notes[k] = { t: v, at: new Date().toISOString().slice(0, 10), by: CLOUD.name }; cloudSave("juco_notes", { note_key: k, body: v, updated_name: CLOUD.name }); return; }
     if (v === (BASE_NOTES[k] || "")) delete LOCAL_NOTES[k]; else LOCAL_NOTES[k] = { t: v, at: new Date().toISOString().slice(0, 10) };
     try { localStorage.setItem(NOTEKEY, JSON.stringify(LOCAL_NOTES)); } catch (e) {}
   }
   function allNotes() {
     var all = {}; Object.keys(BASE_NOTES).forEach(function (k) { if (BASE_NOTES[k]) all[k] = BASE_NOTES[k]; });
+    if (CLOUD.on) { Object.keys(CLOUD.notes).forEach(function (k) { var t = (CLOUD.notes[k] || {}).t; if (t) all[k] = t; else delete all[k]; }); return all; }
     Object.keys(LOCAL_NOTES).forEach(function (k) { var t = (LOCAL_NOTES[k] || {}).t; if (t) all[k] = t; else delete all[k]; });
     return all;
   }
@@ -965,16 +1050,16 @@
       { k: "_name", l: "Name", t: "Who or what the note is about", cls: "l", v: function (r) { return r.t.name; }, cell: function (r) { return r.t.href ? link(r.t.href, r.t.name) : r.t.name; }, asc: true },
       { k: "_sub", l: "Team / Level", t: "Player's JUCO, JUCO state, or four-year level", cls: "l", v: function (r) { return r.t.sub; }, asc: true },
       { k: "_text", l: "Note", t: "Note text", cls: "l ntext", nosort: true, v: function (r) { return r.text; }, cell: function (r) { return h("span", { class: "ntext" }, r.text); } },
-      { k: "_at", l: "Edited", t: "Last edited in this browser", cls: "l", v: function (r) { return r.at; }, asc: false }];
+      { k: "_at", l: "Edited", t: "Last edited (and by whom, when signed in)", cls: "l", v: function (r) { return r.at; }, asc: false }];
     var nLocal = Object.keys(LOCAL_NOTES).length;
     var search = h("input", { type: "search", class: "q", placeholder: "Search notes", value: nUI.q });
     search.addEventListener("input", function () { nUI.q = search.value; var pos = search.selectionStart; render(); var el = document.querySelector(".pagehead input.q"); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
     return [crumbs([["Home", "home"], ["Notes"]]),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Notes"),
-        h("p", { class: "lede" }, "Every note in one place. Add notes from any player page, team page, or Where They Go school page. Notes typed here are saved in this browser; use Copy notes.js to save them into the site so they show on every device."),
+        h("p", { class: "lede" }, CLOUD.on ? "Every note in one place, shared with every Cleary coach. Add notes from any player page, team page, or Where They Go school page." : "Every note in one place. Add notes from any player page, team page, or Where They Go school page. Signed out, notes are saved only in this browser; sign in with your Cleary PDP login (top right) to share them with the staff."),
         h("div", { class: "filters" }, search,
           h("div", { class: "chips" }, ["all", "Player", "JUCO", "Four-year"].map(function (x) { return h("button", { class: "chip", type: "button", "aria-pressed": nUI.kind === x ? "true" : "false", onclick: function () { nUI.kind = x; render(); } }, x === "all" ? "All" : x === "JUCO" ? "JUCOs" : x + "s"); })),
-          nLocal ? h("button", { class: "btn", type: "button", title: "Copy every note as a new notes.js file", onclick: function () { var t = notesFile(); if (navigator.clipboard && navigator.clipboard.writeText && !FRAMED) navigator.clipboard.writeText(t).then(function () { toast("notes.js copied"); }, function () { showCsv(t); }); else showCsv(t); } }, "Copy notes.js (" + nLocal + (nLocal === 1 ? " new edit)" : " new edits)")) : null))),
+          nLocal && !CLOUD.on ? h("button", { class: "btn", type: "button", title: "Copy every note as a new notes.js file", onclick: function () { var t = notesFile(); if (navigator.clipboard && navigator.clipboard.writeText && !FRAMED) navigator.clipboard.writeText(t).then(function () { toast("notes.js copied"); }, function () { showCsv(t); }); else showCsv(t); } }, "Copy notes.js (" + nLocal + (nLocal === 1 ? " new edit)" : " new edits)")) : null))),
       rows.length ? table({ id: "notes", title: rows.length + (rows.length === 1 ? " Note" : " Notes"), cols: cols, rows: rows, sort: { k: "_at", dir: -1 }, file: "juco-notes" })
         : h("p", { class: "unq" }, Object.keys(all).length ? "No notes match." : "No notes yet. Open a player or team and type in the Notes box.")];
   }
@@ -1085,5 +1170,5 @@
   vbtn.addEventListener("click", function () { setView(root.classList.contains("m") ? "desktop" : "mobile", true); });
 
   document.getElementById("updated").textContent = "Stats through the end of the " + J.season + " season · updated " + J.updated;
-  render();
+  render(); CLOUD.ready = true; cloudInit(); acctLabel();
 })();

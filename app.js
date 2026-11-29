@@ -810,6 +810,7 @@
       h("li", null, "Every roster from " + XF.first + " to " + XF.last + " for the D1 and NAIA programs above was read, and a player counts when his previous school is one of these junior colleges. He is counted once, in his first season on that roster."),
       h("li", null, "It only sees a player's last school before that roster. A player who went JUCO to D2 to D1 counts for the D2, not the JUCO. D2, D3 and schools outside these five states are not counted yet."),
       h("li", null, "Many NAIA rosters have no Previous School column. For those, a JUCO only shows up when the school lists it with the high school, so NAIA counts run low."),
+      h("li", null, "Extra players come from The Baseball Cube: a player with the same Cube player ID on a JUCO register and, in the same or a later season, a four-year register here counts for that JUCO. Cube's JUCO registers are thin before 2022, so this mostly fills 2022 on. Grand Rapids CC rosters were also name-matched against Cube's four-year registers."),
       h("li", null, "Seasons are spring seasons: " + XF.last + " is the current " + (XF.last - 1) + "-" + String(XF.last).slice(2) + " roster."),
       h("li", null, ["Gaps: ", XF.gaps.map(function (g, i) { var f = FOUR_BY_ID[g[0]]; return [i ? "; " : "", h("b", null, f ? f.name : g[0]), " (" + g[2] + ")"]; })])));
   }

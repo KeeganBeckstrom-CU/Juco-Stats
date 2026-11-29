@@ -23,6 +23,8 @@ The **Majors** page lists every major with a player count; each one opens a page
 The last menu item shows where each JUCO sends players: NCAA Division I and NAIA programs in MI, OH, IN, IL and WI, by season (2017-2027). D1 columns carry a tier read: **D1 pipeline** (10+ D1 players in the last three seasons), Regular D1 feeder (5-9), Occasional D1 (1-4) or No recent D1. NAIA columns show which NAIA programs already recruit a JUCO. Buttons switch the bars and destinations between D1, NAIA and both. Each JUCO has its own page listing every player and his school, each team page has a Where They Go box, and a second table shows each program's main JUCO sources.
 The data is in `transfers.js`, built from the previous-school field on those rosters. Gaps (unreadable roster histories, NAIA rosters without a previous-school column) are listed at the bottom of the page.
 
+Sources: the Previous School field on every D1 and NAIA roster, plus The Baseball Cube. A player with the same Cube player ID on a JUCO register and a later four-year register counts for that JUCO, which fills in NAIA schools whose rosters skip Previous School (mostly 2022 on). Grand Rapids CC rosters were also name-matched against Cube's four-year registers.
+
 ## Google search
 Every player page has a Google button that opens a new tab searching the player's name.
 

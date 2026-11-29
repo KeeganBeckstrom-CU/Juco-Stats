@@ -18,7 +18,7 @@ async function scan(tpl, yrs){
       const nm=(m[1]+" "+m[2]).trim(); const tx=m[3].toLowerCase(); if(!seen.has(nm)){seen.add(nm); n++;}
       for(const [id,re] of PAT){ if(re.test(tx)){ out.push(y%100+"|"+id+"|"+nm); break; } }
     }
-    cnt.push(y%100+":"+n);
+    cnt.push(y%100+":"+n+(/previous school|prev\. school|last school|previous_school":"[^"]/i.test(t)?"":"*"));
   }
   const first={}; out.forEach(o=>{const [y,id,nm]=o.split("|"); const k=nm.toLowerCase(); if(!first[k]||+first[k][0]>+y) first[k]=[y,id,nm];});
   return cnt.join(" ")+" ## "+Object.values(first).map(a=>a.join("|")).join(";");

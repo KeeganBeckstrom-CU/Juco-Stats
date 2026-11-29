@@ -511,6 +511,7 @@
     function line(lbl, v) { if (v && v !== "NA") bio.push(h("p", null, h("strong", null, lbl + ": "), v)); }
     line("Position", p.pos); line("Bats/Throws", p.bt); line("Class", p.cls + " (2025-26)");
     bio.push(h("p", null, h("strong", null, "School: "), tlink(s), " (" + s.div + ", " + s.state + ")"));
+    bio.push(placeBox(s.id));
     line("High School", p.hs); line("Hometown", p.home); line("Previous School", p.prev); if (p.major && p.major !== "NA") bio.push(h("p", null, h("strong", null, "Major: "), majorLinks(p)));
     if (p.no) line("Uniform", "#" + p.no);
     var sum = [];
@@ -795,6 +796,33 @@
     var top = Object.keys(dest).sort(function (a, b) { return dest[b] - dest[a]; });
     return { rows: R, n: R.length, n3: n3, by: by, dest: dest, top: top };
   }
+  // ---------- placement tiers ----------
+  // Placement score = weighted four-year placements per season.
+  // Each player counts by level (D1 4, D2 2.5, NAIA 2, D3 1.5); players from the last three seasons count double.
+  // Total is divided by (seasons + 3) so the number reads as "points per season".
+  var LV_W = { D1: 4, D2: 2.5, NAIA: 2, D3: 1.5 };
+  var TIERS = [[15, "Tier 1 · Elite Pipeline", "tr1"], [10, "Tier 2 · Strong Feeder", "tr2"], [6, "Tier 3 · Steady Feeder", "tr3"], [3, "Tier 4 · Developing", "tr4"], [-1, "Tier 5 · Limited", "tr5"]];
+  var _xsc = {};
+  function xScore(jid) {
+    if (_xsc[jid]) return _xsc[jid];
+    var R = xRows(jid, "all"), pts = 0, by = { D1: 0, D2: 0, D3: 0, NAIA: 0 }, by3 = { D1: 0, D2: 0, D3: 0, NAIA: 0 };
+    R.forEach(function (r) { var L = lvOf(r); if (!LV_W[L]) return; var rec = r[2] >= RECENT_FROM; pts += LV_W[L] * (rec ? 2 : 1); by[L]++; if (rec) by3[L]++; });
+    var score = pts / (XYEARS.length + 3), t = TIERS.filter(function (x) { return score >= x[0]; })[0];
+    var n = R.length, top = LVS.slice().sort(function (a, b) { return by[b] - by[a]; })[0];
+    var lean = !n ? "No placements found" : by[top] / n >= 0.5 ? "Mostly " + top : "Mixed levels";
+    return (_xsc[jid] = { score: score, tier: t[1], cls: t[2], num: TIERS.indexOf(t) + 1, lean: lean, by: by, by3: by3, n: n });
+  }
+  function tierTag(jid, withScore) {
+    var x = xScore(jid);
+    return h("span", { class: "tier " + x.cls, title: "Placement score " + x.score.toFixed(1) + " (weighted four-year placements per season; last three seasons count double). " + x.lean + "." }, x.tier + (withScore ? " · " + x.score.toFixed(1) : ""));
+  }
+  function placeBox(jid) {
+    var s = S[jid], x = xScore(jid), a = xSummary(jid, "all");
+    return h("div", { class: "placebox" },
+      h("p", null, h("strong", null, "Where " + s.short + " players go: "), tierTag(jid, true), " ", h("span", { class: "unq" }, x.lean)),
+      h("p", { class: "plevels" }, LVS.map(function (L, i) { return [i ? " · " : "", h("b", null, L), " " + x.by3[L] + " / " + x.by[L]]; }), h("span", { class: "unq" }, "  (last 3 seasons / since " + XF.first + ")")),
+      a.top.length ? h("p", { class: "dests" }, a.top.slice(0, 6).map(function (id) { return d1Tag(id, a.dest[id], jid); }), " ", link("w-" + jid, "All " + a.n + " players →")) : null);
+  }
   function d1Tag(id, n, jid) {
     var f = FOUR_BY_ID[id]; if (!f) return id;
     var href = jid ? "#w-" + jid + "~" + id : "#x-" + id;
@@ -830,6 +858,8 @@
       { k: "_n3", l: "NAIA L3", t: "NAIA players in the last three seasons", v: function (r) { return r.NAIA.n3; } },
       { k: "_nn", l: "NAIA All", t: "NAIA players, " + XF.first + "-" + XF.last, v: function (r) { return r.NAIA.n; } },
       { k: "_tier", l: "D1 read", t: "D1 pipeline = 10+ D1 players in the last 3 seasons · Regular = 5-9 · Occasional = 1-4", cls: "l", v: function (r) { return xTier(r.d.n3)[0]; }, cell: function (r) { var t = xTier(r.d.n3); return h("span", { class: "tier " + t[1] }, t[0]); }, sortv: function (r) { return r.d.n3; } },
+      { k: "_pt", l: "Placement tier", t: "Tier from the placement score: weighted four-year placements per season (D1 4, D2 2.5, NAIA 2, D3 1.5; last three seasons count double). Tier 1 15+, Tier 2 10-15, Tier 3 6-10, Tier 4 3-6, Tier 5 under 3", cls: "l", v: function (r) { return xScore(r.s.id).tier; }, cell: function (r) { return tierTag(r.s.id); }, sortv: function (r) { return xScore(r.s.id).score; } },
+      { k: "_ps", l: "Score", t: "Placement score (points per season)", v: function (r) { return xScore(r.s.id).score.toFixed(1); }, sortv: function (r) { return xScore(r.s.id).score; } },
       { k: "_spark", l: LV_LABEL[lv] + " by season", t: "Players per season (darker = last three seasons)", cls: "l", nosort: true, v: function (r) { return XYEARS.map(function (y) { return r.x.by[y] || 0; }).join(" "); }, cell: function (r) { return sparkBars(r.x.by); } },
       { k: "_top", l: "Top " + LV_LABEL[lv] + " destinations", t: "Most common destinations", cls: "l", nosort: true, v: function (r) { return r.x.top.slice(0, 4).map(function (id) { return (FOUR_BY_ID[id] || {}).short + " " + r.x.dest[id]; }).join(", "); }, cell: function (r) { return h("span", { class: "dests" }, r.x.top.slice(0, 4).map(function (id) { return d1Tag(id, r.x.dest[id], r.s.id); })); } }];
     var cnt = function (L) { return XF.rows.filter(function (r) { return lvOf(r) === L; }).length; }, cov = function (L) { return XF.covered.filter(function (id) { return (FOUR_BY_ID[id] || {}).div === L; }).length; };
@@ -862,6 +892,7 @@
       h("li", null, "D2 and D3 rosters were read the same way. Where a roster has no Previous School column, a JUCO whose name is also a town (McHenry, Oakton, Kankakee, Lorain, Alpena, Vincennes, Cuyahoga, Schoolcraft) only counts when The Baseball Cube also lists the player at that JUCO, so a hometown isn't mistaken for a junior college."),
       h("li", null, "Many NAIA rosters have no Previous School column. For those, a JUCO only shows up when the school lists it with the high school, so NAIA counts run low."),
       h("li", null, "Extra players come from The Baseball Cube: a player with the same Cube player ID on a JUCO register and, in the same or a later season, a four-year register here counts for that JUCO. Cube's JUCO registers are thin before 2022, so this mostly fills 2022 on. Grand Rapids CC rosters were also name-matched against Cube's four-year registers."),
+      h("li", null, "Placement tiers: each player counts by the level he went to (D1 4 points, D2 2.5, NAIA 2, D3 1.5), and players from the last three seasons count double. The total is divided by the number of seasons plus three, so the score reads as points per season. Tier 1 Elite Pipeline is 15 or more, Tier 2 Strong Feeder 10 to 15, Tier 3 Steady Feeder 6 to 10, Tier 4 Developing 3 to 6, Tier 5 Limited under 3. The D1 read (pipeline, regular, occasional) still counts D1 players only."),
       h("li", null, "Seasons are spring seasons: " + XF.last + " is the current " + (XF.last - 1) + "-" + String(XF.last).slice(2) + " roster."),
       h("li", null, ["Gaps: ", XF.gaps.map(function (g, i) { var f = FOUR_BY_ID[g[0]]; return [i ? "; " : "", h("b", null, f ? f.name : g[0]), " (" + g[2] + ")"]; })])));
   }
@@ -881,7 +912,8 @@
     cols.forEach(function (c) { if (!c.cell && c.v) c.cell = c.v; });
     return [crumbs([["Home", "home"], ["Where They Go", "where"], [s.name]]),
       h("div", { class: "pagehead" }, logo(s), h("div", { class: "meta" }, h("h1", null, s.name + ": Where They Go"),
-        h("p", null, h("span", { class: "tier " + t[1] }, t[0]), " · ", LVS.map(function (L, i) { var q = xSummary(jid, L); return [i ? " · " : "", L + ": ", h("b", null, q.n3), " last three, ", h("b", null, q.n), " since " + XF.first]; })),
+        h("p", null, tierTag(jid, true), " ", h("span", { class: "unq" }, xScore(jid).lean), " · ", h("span", { class: "tier " + t[1] }, t[0])),
+        h("p", null, LVS.map(function (L, i) { var q = xSummary(jid, L); return [i ? " · " : "", L + ": ", h("b", null, q.n3), " last three, ", h("b", null, q.n), " since " + XF.first]; })),
         dest ? h("p", null, "Showing only ", d1Tag(dest), " · ", link("w-" + jid, "Show all schools")) : lvChips(),
         h("p", null, sparkBars(x.by), " ", h("small", { class: "unq" }, LV_LABEL[wUI.lv] + ", " + XF.first + "-" + XF.last)),
         x.top.length ? h("p", { class: "dests" }, h("strong", null, "Destinations: "), x.top.map(function (id) { return d1Tag(id, x.dest[id], jid); })) : h("p", { class: "unq" }, "No " + LV_LABEL[wUI.lv] + " players found on the rosters checked."),
@@ -941,7 +973,7 @@
   function whereBox(jid) {
     var d = xSummary(jid, "D1"), n = xSummary(jid, "NAIA"), t = xTier(d.n3), a = xSummary(jid, "all");
     return h("section", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "Where They Go")),
-      h("p", null, h("span", { class: "tier " + t[1] }, t[0]), " · ", LVS.map(function (L, i) { var q = xSummary(jid, L); return [i ? " · " : "", L + ": ", h("b", null, q.n3), " (" + q.n + ")"]; }), " in the last three seasons (since " + XF.first + ") ", link("w-" + jid, "See every player")),
+      h("p", null, tierTag(jid, true), " ", h("span", { class: "tier " + t[1] }, t[0]), " · ", LVS.map(function (L, i) { var q = xSummary(jid, L); return [i ? " · " : "", L + ": ", h("b", null, q.n3), " (" + q.n + ")"]; }), " in the last three seasons (since " + XF.first + ") ", link("w-" + jid, "See every player")),
       a.top.length ? h("p", { class: "dests" }, a.top.slice(0, 10).map(function (id) { return d1Tag(id, a.dest[id], jid); })) : null);
   }
 

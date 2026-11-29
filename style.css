@@ -341,3 +341,11 @@ td .ntext, span.ntext { white-space: pre-wrap; display: block; max-width: 520px;
 .majnav .btn { text-decoration: none; }
 .majnav .majback { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 700; }
 .majnav .majback:hover { background: var(--navy-2); }
+.tier.tr1 { background: #1b2b55; color: #fff; border-color: #3cc8d0; }
+.tier.tr2 { background: #d6f3f5; color: #08515a; border-color: #08707a; }
+.tier.tr3 { background: #e3f1e6; color: #1e5a2c; border-color: #2e8b47; }
+.tier.tr4 { background: #fdf0d8; color: #7a4d00; border-color: #d68910; }
+.tier.tr5 { background: #e8ecf1; color: #3d4a5c; border-color: #8795a8; }
+.placebox { margin: 4px 0 8px; padding: 6px 9px; border-left: 3px solid var(--teal); background: var(--panel); max-width: 760px; }
+.placebox p { margin: 3px 0; }
+.placebox .plevels { font-size: 13px; }

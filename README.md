@@ -42,3 +42,6 @@ After changing any file, raise the `?v=` number on its link in `index.html` so b
 
 ## Notes
 Every player page, JUCO team page and four-year school page has a Notes box that saves as you type. A 📝 next to a player's name means he has a note. The Notes page (last menu item) lists every note with search, filters and CSV export. Notes are kept in the browser they were typed in; to make them show on every device, use **Copy notes.js** on the Notes page and replace `notes.js` in the repo with it.
+
+## Placement tiers
+Every JUCO gets a placement score: each player it sent to a four-year school counts by level (D1 4, D2 2.5, NAIA 2, D3 1.5), players from the last three seasons count double, and the total is divided by seasons + 3 so it reads as points per season. Tiers: **1 Elite Pipeline** 15+, **2 Strong Feeder** 10-15, **3 Steady Feeder** 6-10, **4 Developing** 3-6, **5 Limited** under 3. The tier shows on every player page (under School, with a level breakdown and top destinations), on Where They Go, and on each team's Where They Go box.

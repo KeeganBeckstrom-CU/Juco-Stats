@@ -41,7 +41,7 @@
     el.appendChild(typeof c === "object" ? c : document.createTextNode(String(c)));
   }
   function link(href, text, cls) { return h("a", { href: "#" + href, class: cls }, text); }
-  function plink(p) { return [link("p-" + p.id, p.name), commitMini(p)]; }
+  function plink(p) { return [link("p-" + p.id, p.name), commitMini(p), noteMark("p:" + p.id)]; }
   // Small committed-school badge shown next to a player's name everywhere on the site.
   function commitMini(p) {
     var c = commitOf(p); if (!c) return null;
@@ -84,6 +84,42 @@
     var keys = Object.keys(all).sort();
     return "window.COMMITS = {\n" + keys.map(function (k) { return "  " + JSON.stringify(k) + ": " + JSON.stringify(all[k]); }).join(",\n") + "\n};\n";
   }
+  // ---------- notes ----------
+  // Notes saved in notes.js (window.NOTES = { "p:player-id": "text" }) show for everyone;
+  // notes typed on the site are kept in this browser until copied into notes.js.
+  // Keys: p:<player id>, t:<JUCO id>, x:<four-year school id>.
+  var NOTEKEY = "juco-notes-v1";
+  var BASE_NOTES = window.NOTES || {};
+  var LOCAL_NOTES = (function () { try { return JSON.parse(localStorage.getItem(NOTEKEY) || "{}") || {}; } catch (e) { return {}; } })();
+  function noteOf(k) { var v = Object.prototype.hasOwnProperty.call(LOCAL_NOTES, k) ? (LOCAL_NOTES[k] || {}).t : BASE_NOTES[k]; return v ? String(v) : ""; }
+  function noteAt(k) { return (LOCAL_NOTES[k] || {}).at || ""; }
+  function setNote(k, v) {
+    v = String(v || "").replace(/\s+$/, "");
+    if (v === (BASE_NOTES[k] || "")) delete LOCAL_NOTES[k]; else LOCAL_NOTES[k] = { t: v, at: new Date().toISOString().slice(0, 10) };
+    try { localStorage.setItem(NOTEKEY, JSON.stringify(LOCAL_NOTES)); } catch (e) {}
+  }
+  function allNotes() {
+    var all = {}; Object.keys(BASE_NOTES).forEach(function (k) { if (BASE_NOTES[k]) all[k] = BASE_NOTES[k]; });
+    Object.keys(LOCAL_NOTES).forEach(function (k) { var t = (LOCAL_NOTES[k] || {}).t; if (t) all[k] = t; else delete all[k]; });
+    return all;
+  }
+  function notesFile() {
+    var all = allNotes(), keys = Object.keys(all).sort();
+    return "window.NOTES = {\n" + keys.map(function (k) { return "  " + JSON.stringify(k) + ": " + JSON.stringify(all[k]); }).join(",\n") + "\n};\n";
+  }
+  function noteBox(k, label) {
+    var saved = h("span", { class: "nsaved" }, noteAt(k) ? "Saved " + noteAt(k) : "");
+    var ta = h("textarea", { class: "notes", rows: 4, placeholder: "Notes on " + label + " (saved as you type)" });
+    ta.value = noteOf(k);
+    var timer = null;
+    ta.addEventListener("input", function () {
+      saved.textContent = "Typing…"; clearTimeout(timer);
+      timer = setTimeout(function () { setNote(k, ta.value); saved.textContent = ta.value.trim() ? "Saved" : "Cleared"; }, 500);
+    });
+    ta.addEventListener("blur", function () { clearTimeout(timer); setNote(k, ta.value); });
+    return h("section", { class: "notebox" }, h("div", { class: "nhead" }, h("strong", null, "Notes"), saved, link("notes", "All notes")), ta);
+  }
+  function noteMark(k) { return noteOf(k) ? h("span", { class: "nmark", title: noteOf(k).slice(0, 200) }, "📝") : null; }
   function googleBtn(p) {
     return h("a", { class: "btn gbtn", href: "https://www.google.com/search?q=" + encodeURIComponent('"' + p.name + '"'), target: "_blank", rel: "noopener noreferrer", title: "Search Google for " + p.name }, "Google " + p.name);
   }
@@ -489,7 +525,7 @@
         " · #" + d.n + " in ", link("d-" + s.dslug, s.div), " · #" + st.n + " in ", link("rankings", s.state), " · #" + a.n + " of " + a.of + " overall"));
     });
     var head = h("div", { class: "pagehead" }, logo(s),
-      h("div", { class: "meta" }, h("h1", null, p.name, " ", star("p", p.id, p.name)), h("div", { class: "plinks" }, socials(p, true), googleBtn(p)), bio, commitBox(p), rankBits,
+      h("div", { class: "meta" }, h("h1", null, p.name, " ", star("p", p.id, p.name)), h("div", { class: "plinks" }, socials(p, true), googleBtn(p)), bio, commitBox(p), noteBox("p:" + p.id, p.name), rankBits,
         h("dl", { class: "summary" }, sum.map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, x[1])); })),
         h("div", { class: "teambar", style: "background:linear-gradient(90deg," + s.c1 + " 70%," + s.c2 + " 70%)" })));
     var out = [crumbs([["Home", "home"], [s.state, "lg-" + slug(s.state)], [s.name, "t-" + s.id], [p.name]]), head];
@@ -516,7 +552,7 @@
         h("p", null, h("strong", null, "Freshmen: "), (bat.length || pit.length) ? bat.length + " batters, " + pit.length + " pitchers" : ["none listed. This school's stats page gives no class years, so freshmen can't be picked out. ", link("sources", "See sources")]),
         h("p", null, h("strong", null, "Colors: "), h("span", { class: "swatch", style: "background:" + s.c1 }), s.c1 + "  ", h("span", { class: "swatch", style: "background:" + s.c2 }), s.c2),
         h("div", { class: "teambar", style: "background:linear-gradient(90deg," + s.c1 + " 70%," + s.c2 + " 70%)" })));
-    return [crumbs([["Home", "home"], ["Teams", "teams"], [s.state, "lg-" + slug(s.state)], [s.name]]), head,
+    return [crumbs([["Home", "home"], ["Teams", "teams"], [s.state, "lg-" + slug(s.state)], [s.name]]), head, noteBox("t:" + id, s.name),
       table({ id: "tr-" + id, title: "Freshman Roster", note: "From team rosters, The Baseball Cube and PBR. \"(planned)\" majors come from the player's FieldLevel profile", file: slug(s.short) + "-roster", cols: [C.no, C.fname, C.cls, C.pos, C.bt, C.home, C.hs, C.major, C.prev, C.commit], rows: rosterOf(id), sort: { k: "_name", dir: 1 } }),
       table({ id: "tb-" + id, title: "Freshman Batting", note: "Turquoise marks the team leader · rate leaders need 40 AB", file: slug(s.short) + "-batting", leaders: "bat", cols: [C.no, C.fname, C.cls, C.pos].concat(BAT, [C.score]), rows: bat, sort: { k: "PA", dir: -1 }, foot: batTotals(bat) }),
       table({ id: "tp-" + id, title: "Freshman Pitching", note: "Rate leaders need 15 IP", file: slug(s.short) + "-pitching", leaders: "pit", cols: [C.no, C.fname, C.cls].concat(PIT, [C.score]), rows: pit, sort: { k: "outs", dir: -1 }, foot: pitTotals(pit) }), whereBox(id)];
@@ -841,7 +877,7 @@
         dest ? h("p", null, "Showing only ", d1Tag(dest), " · ", link("w-" + jid, "Show all schools")) : lvChips(),
         h("p", null, sparkBars(x.by), " ", h("small", { class: "unq" }, LV_LABEL[wUI.lv] + ", " + XF.first + "-" + XF.last)),
         x.top.length ? h("p", { class: "dests" }, h("strong", null, "Destinations: "), x.top.map(function (id) { return d1Tag(id, x.dest[id], jid); })) : h("p", { class: "unq" }, "No " + LV_LABEL[wUI.lv] + " players found on the rosters checked."),
-        h("p", null, link("t-" + jid, "Freshman stats"), " · ", link("where", "All JUCOs")))),
+        h("p", null, link("t-" + jid, "Freshman stats"), " · ", link("where", "All JUCOs")))), noteBox("t:" + jid, s.name),
       rows.length ? table({ id: "w1-" + jid, title: (df ? s.short + " Players at " + df.name : LV_LABEL[wUI.lv] + " Players From " + s.short), cols: cols, rows: rows, sort: { k: "_y", dir: -1 }, file: slug(s.short) + (df ? "-to-" + df.id : "-placements") }) : null, whereNotes()];
   }
   function pageFourOne(fid) {
@@ -860,8 +896,39 @@
       h("div", { class: "pagehead" }, fourLogo(f), h("div", { class: "meta" }, h("h1", null, f.name + ": JUCO Players"),
         h("p", null, DIV_LABEL[f.div] + " · " + f.conf + " · " + f.state + " · ", h("b", null, n3), " JUCO players in the last three seasons, ", h("b", null, R.length), " since " + XF.first),
         R.length ? h("p", { class: "dests" }, h("strong", null, "From: "), Object.keys(j).sort(function (a, b) { return j[b] - j[a]; }).map(function (id, i) { return [i ? ", " : "", link("w-" + id + "~" + fid, (S[id] || {}).short || id), " " + j[id]]; })) : h("p", { class: "unq" }, covered ? "No players from these junior colleges found on its rosters." : "This school's rosters haven't been checked yet."),
-        h("p", null, link("where", "All JUCOs")))),
+        h("p", null, link("where", "All JUCOs")))), noteBox("x:" + fid, f.name),
       R.length ? table({ id: "x1-" + fid, title: "JUCO Players at " + f.short, cols: cols, rows: R.map(function (r) { return { r: r }; }), sort: { k: "_y", dir: -1 }, file: slug(f.short) + "-juco-players" }) : null, whereNotes()];
+  }
+  var nUI = { q: "", kind: "all" };
+  function noteTarget(k) {
+    var kind = k.slice(0, 1), id = k.slice(2);
+    if (kind === "p" && P[id]) return { kind: "Player", name: P[id].name, href: "p-" + id, sub: (S[P[id].sid] || {}).short || "" };
+    if (kind === "t" && S[id]) return { kind: "JUCO", name: S[id].name, href: "t-" + id, sub: S[id].state };
+    if (kind === "x" && FOUR_BY_ID[id]) return { kind: "Four-year", name: FOUR_BY_ID[id].name, href: "x-" + id, sub: FOUR_BY_ID[id].div };
+    return { kind: "Other", name: k, href: null, sub: "" };
+  }
+  function pageNotes() {
+    setNav("notes"); document.title = "Notes | " + SITE;
+    var all = allNotes(), q = nUI.q.toLowerCase();
+    var rows = Object.keys(all).map(function (k) { var t = noteTarget(k); return { k: k, t: t, text: all[k], at: noteAt(k) }; })
+      .filter(function (r) { return (nUI.kind === "all" || r.t.kind === nUI.kind) && (!q || (r.t.name + " " + r.t.sub + " " + r.text).toLowerCase().indexOf(q) >= 0); });
+    var cols = [
+      { k: "_kind", l: "Type", t: "Player, JUCO or four-year school", cls: "l", v: function (r) { return r.t.kind; }, asc: true },
+      { k: "_name", l: "Name", t: "Who or what the note is about", cls: "l", v: function (r) { return r.t.name; }, cell: function (r) { return r.t.href ? link(r.t.href, r.t.name) : r.t.name; }, asc: true },
+      { k: "_sub", l: "Team / Level", t: "Player's JUCO, JUCO state, or four-year level", cls: "l", v: function (r) { return r.t.sub; }, asc: true },
+      { k: "_text", l: "Note", t: "Note text", cls: "l ntext", nosort: true, v: function (r) { return r.text; }, cell: function (r) { return h("span", { class: "ntext" }, r.text); } },
+      { k: "_at", l: "Edited", t: "Last edited in this browser", cls: "l", v: function (r) { return r.at; }, asc: false }];
+    var nLocal = Object.keys(LOCAL_NOTES).length;
+    var search = h("input", { type: "search", class: "q", placeholder: "Search notes", value: nUI.q });
+    search.addEventListener("input", function () { nUI.q = search.value; var pos = search.selectionStart; render(); var el = document.querySelector(".pagehead input.q"); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
+    return [crumbs([["Home", "home"], ["Notes"]]),
+      h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Notes"),
+        h("p", { class: "lede" }, "Every note in one place. Add notes from any player page, team page, or Where They Go school page. Notes typed here are saved in this browser; use Copy notes.js to save them into the site so they show on every device."),
+        h("div", { class: "filters" }, search,
+          h("div", { class: "chips" }, ["all", "Player", "JUCO", "Four-year"].map(function (x) { return h("button", { class: "chip", type: "button", "aria-pressed": nUI.kind === x ? "true" : "false", onclick: function () { nUI.kind = x; render(); } }, x === "all" ? "All" : x === "JUCO" ? "JUCOs" : x + "s"); })),
+          nLocal ? h("button", { class: "btn", type: "button", title: "Copy every note as a new notes.js file", onclick: function () { var t = notesFile(); if (navigator.clipboard && navigator.clipboard.writeText && !FRAMED) navigator.clipboard.writeText(t).then(function () { toast("notes.js copied"); }, function () { showCsv(t); }); else showCsv(t); } }, "Copy notes.js (" + nLocal + (nLocal === 1 ? " new edit)" : " new edits)")) : null))),
+      rows.length ? table({ id: "notes", title: rows.length + (rows.length === 1 ? " Note" : " Notes"), cols: cols, rows: rows, sort: { k: "_at", dir: -1 }, file: "juco-notes" })
+        : h("p", { class: "unq" }, Object.keys(all).length ? "No notes match." : "No notes yet. Open a player or team and type in the Notes box.")];
   }
   function whereBox(jid) {
     var d = xSummary(jid, "D1"), n = xSummary(jid, "NAIA"), t = xTier(d.n3), a = xSummary(jid, "all");
@@ -903,6 +970,7 @@
     if (hsh.indexOf("m-") === 0) return pageMajor(hsh.slice(2));
     if (hsh === "sources") return pageSources();
     if (hsh === "where") return pageWhere();
+    if (hsh === "notes") return pageNotes();
     if (hsh.indexOf("w-") === 0) return pageWhereOne(hsh.slice(2));
     if (hsh.indexOf("x-") === 0) return pageFourOne(hsh.slice(2));
     if (hsh === "teams") return pageTeams();

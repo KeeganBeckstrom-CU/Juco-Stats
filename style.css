@@ -329,3 +329,11 @@ html.m .cmini { height: 18px; line-height: 18px; font-size: 11px; }
 table.stats td .dests { flex-wrap: nowrap; }
 a.ctag { text-decoration: none; cursor: pointer; }
 a.ctag:hover, a.ctag:focus-visible { filter: brightness(1.15); outline: 2px solid var(--c2, #9aa5b1); outline-offset: 1px; }
+.notebox { margin: 10px 0 14px; max-width: 760px; border: 1px solid var(--rule-strong); border-left: 4px solid var(--teal); background: var(--panel); padding: 8px 10px; }
+.notebox .nhead { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; font-size: 13px; }
+.notebox .nhead a { margin-left: auto; font-size: 12px; }
+.nsaved { color: var(--muted); font-size: 12px; }
+textarea.notes { width: 100%; min-height: 84px; resize: vertical; font: inherit; font-size: 14px; color: var(--ink); background: #fff; border: 1px solid var(--rule-strong); border-radius: 3px; padding: 7px 8px; }
+textarea.notes:focus { outline: 2px solid var(--teal); outline-offset: 0; border-color: var(--teal-ink); }
+.nmark { margin-left: 4px; font-size: 11px; cursor: help; }
+td .ntext, span.ntext { white-space: pre-wrap; display: block; max-width: 520px; text-align: left; }

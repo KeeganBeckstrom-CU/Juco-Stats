@@ -39,3 +39,6 @@ After changing any file, raise the `?v=` number on its link in `index.html` so b
 
 ## Icons
 `favicon.ico`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` are the browser-tab and home-screen icons; `site.webmanifest` tells phones to use them when the site is added to the home screen.
+
+## Notes
+Every player page, JUCO team page and four-year school page has a Notes box that saves as you type. A 📝 next to a player's name means he has a note. The Notes page (last menu item) lists every note with search, filters and CSV export. Notes are kept in the browser they were typed in; to make them show on every device, use **Copy notes.js** on the Notes page and replace `notes.js` in the repo with it.

@@ -528,7 +528,9 @@
       h("div", { class: "meta" }, h("h1", null, p.name, " ", star("p", p.id, p.name)), h("div", { class: "plinks" }, socials(p, true), googleBtn(p)), bio, commitBox(p), noteBox("p:" + p.id, p.name), rankBits,
         h("dl", { class: "summary" }, sum.map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, x[1])); })),
         h("div", { class: "teambar", style: "background:linear-gradient(90deg," + s.c1 + " 70%," + s.c2 + " 70%)" })));
-    var out = [crumbs([["Home", "home"], [s.state, "lg-" + slug(s.state)], [s.name, "t-" + s.id], [p.name]]), head];
+    var fromM = cameFromMajor();
+    var out = [crumbs([["Home", "home"], [s.state, "lg-" + slug(s.state)], [s.name, "t-" + s.id], [p.name]]),
+      fromM ? h("div", { class: "majnav" }, h("a", { class: "btn majback", href: "#m-" + fromM.slug }, "← Back to " + fromM.name), h("a", { class: "btn", href: "#majors" }, "All majors")) : null, head];
     if (b) { var rb = Object.assign({}, b, { _season: J.season, _team: s.name }); out.push(table({ id: "bat-" + id, title: "Standard Batting", file: slug(p.name) + "-batting", cols: [{ k: "_season", l: "Year", t: "Season", cls: "l", v: function () { return J.season; }, cell: function () { return J.season; } }, { k: "_team", l: "Tm", t: "Team", cls: "l", v: function () { return s.name; }, cell: function () { return tlink(s); } }, C.cls].concat(BAT, [C.score]), rows: [rb] })); }
     if (r) { var rp = Object.assign({}, r); out.push(table({ id: "pit-" + id, title: "Standard Pitching", file: slug(p.name) + "-pitching", cols: [{ k: "_season", l: "Year", t: "Season", cls: "l", v: function () { return J.season; }, cell: function () { return J.season; } }, { k: "_team", l: "Tm", t: "Team", cls: "l", v: function () { return s.name; }, cell: function () { return tlink(s); } }, C.cls].concat(PIT, [C.score]), rows: [rp] })); }
     var mates = players.filter(function (q) { return q.sid === p.sid && q.id !== p.id; }).sort(function (a, c) { return lastName(a.name).localeCompare(lastName(c.name)); });
@@ -762,7 +764,13 @@
       { k: "_line", l: "Line", t: "Key stats", cls: "l", nosort: true, v: function (r) { return (r.b ? r3(r.b.BA) + "/" + r3(r.b.OBP) + "/" + r3(r.b.SLG) : "") + (r.b && r.r ? "; " : "") + (r.r ? f2(r.r.ERA) + " ERA, " + r.r.IP + " IP" : ""); } },
       { k: "_sc", l: "Score", t: "Best composite score (hitting or pitching)", v: function (r) { var a = r.b && r.b.score, c = r.r && r.r.score; var m = Math.max(a == null ? -1 : a, c == null ? -1 : c); return m < 0 ? "" : m.toFixed(1); }, sortv: function (r) { return Math.max((r.b && r.b.score) || 0, (r.r && r.r.score) || 0); } }];
     cols.forEach(function (c) { if (!c.cell && c.v) c.cell = c.v; });
-    return [crumbs([["Home", "home"], ["Majors", "majors"], [M.name]]),
+    var order = majorIndex().sort(mjUI.sort === "n" ? function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); } : function (a, b) { return a.name.localeCompare(b.name); });
+    var at = order.map(function (x) { return x.slug; }).indexOf(ms), pv = order[at - 1], nx = order[at + 1];
+    var nav = h("div", { class: "majnav" },
+      h("a", { class: "btn majback", href: "#majors" }, "← All majors"),
+      pv ? h("a", { class: "btn", href: "#m-" + pv.slug, title: "Previous major" }, "‹ " + pv.name) : null,
+      nx ? h("a", { class: "btn", href: "#m-" + nx.slug, title: "Next major" }, nx.name + " ›") : null);
+    return [crumbs([["Home", "home"], ["Majors", "majors"], [M.name]]), nav,
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, M.name),
         h("p", { class: "lede" }, M.n + " freshm" + (M.n === 1 ? "an" : "en") + (M.planned ? ", " + M.planned + " of them planned (from FieldLevel)" : "") + "."),
         h("div", { class: "filters" }, h("label", { for: "m-type" }, "Major type "), h("select", { id: "m-type", onchange: function (e) { mUI.mtype = e.target.value; render(); } }, [["both", "Listed + planned"], ["listed", "Listed only"], ["planned", "Planned only"]].map(function (o) { return h("option", { value: o[0], selected: mUI.mtype === o[0] }, o[1]); })), h("span", { class: "unq" }, rows.length + " shown"), link("majors", "All majors")))),
@@ -983,12 +991,19 @@
     if (hsh.indexOf("d-") === 0) return pageDivision(hsh.slice(2));
     return notFound();
   }
-  var lastHash = null;
+  var lastHash = null, prevHash = null, SCROLLS = {};
   function render() {
     var y = window.scrollY, same = lastHash === location.hash;
+    if (!same) { if (lastHash != null) SCROLLS[lastHash] = y; prevHash = lastHash; }
     app.replaceChildren(); add(app, route());
-    if (!same) window.scrollTo(0, 0); else window.scrollTo(0, y);
+    // Coming back to a list (majors, a major) puts you where you were.
+    var back = !same && SCROLLS[location.hash] != null && /^#(majors|m-)/.test(location.hash) && /^#(m-|p-)/.test(prevHash || "");
+    if (same) window.scrollTo(0, y); else if (back) window.scrollTo(0, SCROLLS[location.hash]); else window.scrollTo(0, 0);
     lastHash = location.hash;
+  }
+  function cameFromMajor() {
+    var m = /^#m-(.+)$/.exec(decodeURIComponent(prevHash || "")); if (!m) return null;
+    var M = majorIndex().filter(function (x) { return x.slug === m[1]; })[0]; return M || null;
   }
   window.addEventListener("hashchange", render);
 

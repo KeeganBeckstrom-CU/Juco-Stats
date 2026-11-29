@@ -337,3 +337,7 @@ textarea.notes { width: 100%; min-height: 84px; resize: vertical; font: inherit;
 textarea.notes:focus { outline: 2px solid var(--teal); outline-offset: 0; border-color: var(--teal-ink); }
 .nmark { margin-left: 4px; font-size: 11px; cursor: help; }
 td .ntext, span.ntext { white-space: pre-wrap; display: block; max-width: 520px; text-align: left; }
+.majnav { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.majnav .btn { text-decoration: none; }
+.majnav .majback { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 700; }
+.majnav .majback:hover { background: var(--navy-2); }

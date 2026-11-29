@@ -5,10 +5,10 @@ async function scan(tpl, yrs){
   for (let i=0;i<yrs.length;i++){ const y=yrs[i]; const t=pages[i];
     if(!t){cnt.push(y%100+":x");continue;}
     const d=new DOMParser().parseFromString(t,"text/html");
-    let cards=[...d.querySelectorAll(".sidearm-roster-player,.s-person-card,li.sidearm-roster-list-item,.roster-card,tbody tr")];
+    let cards=[...d.querySelectorAll(".sidearm-roster-player,.s-person-card,li.sidearm-roster-list-item,.roster-card,li.roster-list-item,tbody tr")];
     const seen=new Set(); let n=0;
     cards.forEach(c=>{
-      const nmEl=c.querySelector(".sidearm-roster-player-name a,.s-person-details__personal-single-line,h3 a,h3,a[href*='roster/'],th a,td a");
+      const nmEl=c.querySelector(".roster-list-item__title,.sidearm-roster-player-name a,.s-person-details__personal-single-line,h3 a,h3,a[href*='roster/'],th a,td a");
       let nm=(nmEl?nmEl.textContent:"").replace(/Jersey Number \d+/gi,"").replace(/\s+/g," ").trim(); if(!nm||nm.length>40) return;
       if(seen.has(nm)) return; seen.add(nm); n++;
       const tx=c.textContent.replace(/\s+/g," ").toLowerCase();

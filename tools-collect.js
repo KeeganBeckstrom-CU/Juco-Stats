@@ -20,7 +20,9 @@ async function collect(tag, tpls, yrs){
     }
     if(best){ out.push(...best.P); cnt.push(y%100+":"+best.P.length+(best.title.includes(String(y))||best.title.includes(String(y-1)+"-")?"":"?")); } else cnt.push(y%100+":x");
   }
-  const blob=new Blob([JSON.stringify({tag,host:location.host,players:out})],{type:"application/json"});
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="juco-rosters-"+tag+".json"; document.body.appendChild(a); a.click(); a.remove();
+  const data=JSON.stringify({tag,host:location.host,players:out});
+  document.body.innerHTML='<article><pre id="dump"></pre></article>'; document.getElementById('dump').textContent=data;
   return tag+" "+cnt.join(" ")+" n="+out.length;
 }
+
+function dumpText(obj){ document.body.innerHTML='<article><pre id="dump"></pre></article>'; document.getElementById('dump').textContent=typeof obj==="string"?obj:JSON.stringify(obj); return "dumped "+document.getElementById('dump').textContent.length; }

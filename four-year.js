@@ -160,7 +160,7 @@ window.FOUR = [{"id":"notre-dame","div":"D1","name":"Notre Dame","short":"Notre 
 {"id":"indiana-wesleyan","div":"NAIA","name":"Indiana Wesleyan","short":"IWU (IN)","mascot":"Wildcats","state":"IN","conf":"Crossroads","c1":"#C8102E","c2":"#000000","logo":"https://iwuwildcats.com/images/logos/site/site.png"},
 {"id":"judson","div":"NAIA","name":"Judson","short":"Judson","mascot":"Eagles","state":"IL","conf":"CCAC","c1":"#00205B","c2":"#C8102E","logo":"https://judsoneagles.com/images/setup/logo.png"},
 {"id":"lawrence-tech","div":"NAIA","name":"Lawrence Tech","short":"LTU","mascot":"Blue Devils","state":"MI","conf":"WHAC","c1":"#003DA5","c2":"#C8102E","logo":"https://ltuathletics.com/images/logos/site/site.png"},
-{"id":"madonna","div":"NAIA","name":"Madonna","short":"Madonna","mascot":"Crusaders","state":"MI","conf":"WHAC","c1":"#00573F","c2":"#C99700","logo":"https://madonnacrusaders.com/images/logos/site/site.png"},
+{"id":"madonna","div":"NAIA","name":"Madonna","short":"Madonna","mascot":"Crusaders","state":"MI","conf":"WHAC","c1":"#0E4C90","c2":"#FFD200","logo":"https://madonnacrusaders.com/images/logos/site/site.png"},
 {"id":"marian-in","div":"NAIA","name":"Marian (IN)","short":"Marian (IN)","mascot":"Knights","state":"IN","conf":"Crossroads","c1":"#003DA5","c2":"#FFC72C","logo":"https://muknights.com/images/logos/site/site.png"},
 {"id":"michigan-dearborn","div":"NAIA","name":"Michigan-Dearborn","short":"UM-Dearborn","mascot":"Wolverines","state":"MI","conf":"WHAC","c1":"#00274C","c2":"#FFCB05","logo":"https://athletics.umdearborn.edu/images/setup/logo.png"},
 {"id":"mount-vernon-nazarene","div":"NAIA","name":"Mount Vernon Nazarene","short":"MVNU","mascot":"Cougars","state":"OH","conf":"Crossroads","c1":"#002D72","c2":"#C8102E","logo":""},

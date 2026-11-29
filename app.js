@@ -739,7 +739,8 @@
   var FOUR_BY_ID = {}; FOUR.forEach(function (f) { FOUR_BY_ID[f.id] = f; });
   var XYEARS = []; for (var xy = XF.first; xy <= XF.last; xy++) XYEARS.push(xy);
   var RECENT_FROM = XF.last - 2; // last three seasons
-  var LV_LABEL = { D1: "D1", NAIA: "NAIA", all: "D1 + NAIA" };
+  var LV_LABEL = { D1: "D1", D2: "D2", D3: "D3", NAIA: "NAIA", all: "All levels" };
+  var LVS = ["D1", "D2", "D3", "NAIA"];
   function lvOf(r) { var f = FOUR_BY_ID[r[1]]; return f ? f.div : ""; }
   function xRows(jid, lv) { return XF.rows.filter(function (r) { return r[0] === jid && (!lv || lv === "all" || lvOf(r) === lv); }); }
   function xTier(n3) { return n3 >= 10 ? ["D1 pipeline", "t-hi"] : n3 >= 5 ? ["Regular D1 feeder", "t-mid"] : n3 >= 1 ? ["Occasional D1", "t-lo"] : ["No recent D1", "t-none"]; }
@@ -750,9 +751,10 @@
     var top = Object.keys(dest).sort(function (a, b) { return dest[b] - dest[a]; });
     return { rows: R, n: R.length, n3: n3, by: by, dest: dest, top: top };
   }
-  function d1Tag(id, n) {
+  function d1Tag(id, n, jid) {
     var f = FOUR_BY_ID[id]; if (!f) return id;
-    return h("span", { class: "ctag", style: "--c1:" + f.c1 + ";--c2:" + f.c2, title: f.name + " (" + DIV_LABEL[f.div] + ", " + f.conf + ")" }, fourLogo(f, "sm"), f.short + (n > 1 ? " ×" + n : ""));
+    var href = jid ? "#w-" + jid + "~" + id : "#x-" + id;
+    return h("a", { class: "ctag", href: href, style: "--c1:" + f.c1 + ";--c2:" + f.c2, title: f.name + " (" + DIV_LABEL[f.div] + ", " + f.conf + ")" + (jid ? ": see the players" : ": see its JUCO players") }, fourLogo(f, "sm"), f.short + (n > 1 ? " ×" + n : ""));
   }
   function sparkBars(by) {
     var max = Math.max.apply(null, XYEARS.map(function (y) { return by[y] || 0; }).concat([1]));
@@ -762,34 +764,38 @@
   }
   var wUI = { state: "all", lv: "D1" };
   function lvChips(onPick) {
-    return h("div", { class: "chips" }, ["D1", "NAIA", "all"].map(function (x) {
-      return h("button", { class: "chip", type: "button", "aria-pressed": wUI.lv === x ? "true" : "false", onclick: function () { wUI.lv = x; render(); } }, x === "all" ? "D1 + NAIA" : x);
+    return h("div", { class: "chips" }, LVS.concat(["all"]).map(function (x) {
+      return h("button", { class: "chip", type: "button", "aria-pressed": wUI.lv === x ? "true" : "false", onclick: function () { wUI.lv = x; render(); } }, LV_LABEL[x]);
     }));
   }
   function pageWhere() {
     setNav("where"); document.title = "Where They Go | " + SITE;
     var lv = wUI.lv;
     var rows = schools.filter(function (s) { return wUI.state === "all" || s.state === wUI.state; }).map(function (s) {
-      return { s: s, d: xSummary(s.id, "D1"), n: xSummary(s.id, "NAIA"), x: xSummary(s.id, lv) };
+      var o = { s: s, x: xSummary(s.id, lv) }; LVS.forEach(function (L) { o[L] = xSummary(s.id, L); }); o.d = o.D1; return o;
     });
     var cols = [
       { k: "_school", l: "JUCO", t: "Junior college", cls: "l school", v: function (r) { return r.s.name; }, cell: function (r) { return [logo(r.s, "mini"), link("w-" + r.s.id, r.s.name)]; }, asc: true },
       { k: "_st", l: "St", t: "State", cls: "l", v: function (r) { return r.s.state; }, asc: true },
       { k: "_d3", l: "D1 L3", t: "D1 players in the last three seasons (" + RECENT_FROM + "-" + XF.last + ")", v: function (r) { return r.d.n3; } },
       { k: "_dn", l: "D1 All", t: "D1 players, " + XF.first + "-" + XF.last, v: function (r) { return r.d.n; } },
-      { k: "_n3", l: "NAIA L3", t: "NAIA players in the last three seasons", v: function (r) { return r.n.n3; } },
-      { k: "_nn", l: "NAIA All", t: "NAIA players, " + XF.first + "-" + XF.last, v: function (r) { return r.n.n; } },
+      { k: "_23", l: "D2 L3", t: "D2 players in the last three seasons", v: function (r) { return r.D2.n3; } },
+      { k: "_2n", l: "D2 All", t: "D2 players, " + XF.first + "-" + XF.last, v: function (r) { return r.D2.n; } },
+      { k: "_33", l: "D3 L3", t: "D3 players in the last three seasons", v: function (r) { return r.D3.n3; } },
+      { k: "_3n", l: "D3 All", t: "D3 players, " + XF.first + "-" + XF.last, v: function (r) { return r.D3.n; } },
+      { k: "_n3", l: "NAIA L3", t: "NAIA players in the last three seasons", v: function (r) { return r.NAIA.n3; } },
+      { k: "_nn", l: "NAIA All", t: "NAIA players, " + XF.first + "-" + XF.last, v: function (r) { return r.NAIA.n; } },
       { k: "_tier", l: "D1 read", t: "D1 pipeline = 10+ D1 players in the last 3 seasons · Regular = 5-9 · Occasional = 1-4", cls: "l", v: function (r) { return xTier(r.d.n3)[0]; }, cell: function (r) { var t = xTier(r.d.n3); return h("span", { class: "tier " + t[1] }, t[0]); }, sortv: function (r) { return r.d.n3; } },
       { k: "_spark", l: LV_LABEL[lv] + " by season", t: "Players per season (darker = last three seasons)", cls: "l", nosort: true, v: function (r) { return XYEARS.map(function (y) { return r.x.by[y] || 0; }).join(" "); }, cell: function (r) { return sparkBars(r.x.by); } },
-      { k: "_top", l: "Top " + LV_LABEL[lv] + " destinations", t: "Most common destinations", cls: "l", nosort: true, v: function (r) { return r.x.top.slice(0, 4).map(function (id) { return (FOUR_BY_ID[id] || {}).short + " " + r.x.dest[id]; }).join(", "); }, cell: function (r) { return h("span", { class: "dests" }, r.x.top.slice(0, 4).map(function (id) { return d1Tag(id, r.x.dest[id]); })); } }];
-    var nD = XF.rows.filter(function (r) { return lvOf(r) === "D1"; }).length, nN = XF.rows.filter(function (r) { return lvOf(r) === "NAIA"; }).length;
-    var cD = XF.covered.filter(function (id) { return (FOUR_BY_ID[id] || {}).div === "D1"; }).length, cN = XF.covered.length - cD;
+      { k: "_top", l: "Top " + LV_LABEL[lv] + " destinations", t: "Most common destinations", cls: "l", nosort: true, v: function (r) { return r.x.top.slice(0, 4).map(function (id) { return (FOUR_BY_ID[id] || {}).short + " " + r.x.dest[id]; }).join(", "); }, cell: function (r) { return h("span", { class: "dests" }, r.x.top.slice(0, 4).map(function (id) { return d1Tag(id, r.x.dest[id], r.s.id); })); } }];
+    var cnt = function (L) { return XF.rows.filter(function (r) { return lvOf(r) === L; }).length; }, cov = function (L) { return XF.covered.filter(function (id) { return (FOUR_BY_ID[id] || {}).div === L; }).length; };
+    var summ = LVS.filter(function (L) { return cov(L) > 0; }).map(function (L) { return cnt(L) + " " + L + " players on " + cov(L) + " " + L + " rosters"; }).join(", ");
     return [crumbs([["Home", "home"], ["Where They Go"]]),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Where They Go"),
-        h("p", { class: "lede" }, "Where these junior colleges send players. " + nD + " D1 players found on " + cD + " D1 rosters and " + nN + " NAIA players on " + cN + " NAIA rosters in Michigan, Ohio, Indiana, Illinois and Wisconsin, " + XF.first + "-" + XF.last + " seasons. A JUCO with 10 or more D1 players in the last three seasons is marked as a D1 pipeline. The NAIA columns show who else is already recruiting a JUCO."),
+        h("p", { class: "lede" }, "Where these junior colleges send players: " + summ + " in Michigan, Ohio, Indiana, Illinois and Wisconsin, " + XF.first + "-" + XF.last + " seasons. A JUCO with 10 or more D1 players in the last three seasons is marked as a D1 pipeline. The D2, D3 and NAIA columns show who else is already recruiting a JUCO. Click any school badge to see the players."),
         h("div", { class: "filters" }, h("label", { for: "w-state" }, "State "), h("select", { id: "w-state", onchange: function (e) { wUI.state = e.target.value; render(); } }, [["all", "All"]].concat(STATES.map(function (x) { return [x, x]; })).map(function (o) { return h("option", { value: o[0], selected: wUI.state === o[0] }, o[1]); })),
           h("span", { class: "plab" }, "Bars and destinations"), lvChips()))),
-      table({ id: "where", title: "Placements by JUCO", note: "Click a JUCO for every player and where he went", cols: cols, rows: rows, sort: { k: lv === "NAIA" ? "_n3" : "_d3", dir: -1 }, file: "juco-placements" }),
+      table({ id: "where", title: "Placements by JUCO", note: "Click a JUCO for every player and where he went, or a school badge for the players who went there", cols: cols, rows: rows, sort: { k: lv === "NAIA" ? "_n3" : "_d3", dir: -1 }, file: "juco-placements" }),
       d1Section(lv), whereNotes()];
   }
   function d1Section(lv) {
@@ -798,48 +804,70 @@
       .filter(function (r) { return r.f && (lv === "all" || r.f.div === lv); });
     var cols = [
       { k: "_d1", l: "School", t: "Four-year program", cls: "l", v: function (r) { return r.f.name; }, cell: function (r) { return [d1Tag(r.f.id), " ", r.f.conf]; }, asc: true },
-      { k: "_lv", l: "Level", t: "D1 or NAIA", cls: "l", v: function (r) { return r.f.div; }, asc: true },
+      { k: "_lv", l: "Level", t: "D1, D2, D3 or NAIA", cls: "l", v: function (r) { return r.f.div; }, asc: true },
       { k: "_n3", l: "Last 3", t: "JUCO players added in the last three seasons", v: function (r) { return r.n3; } },
       { k: "_n", l: "Total", t: "JUCO players added, " + XF.first + "-" + XF.last, v: function (r) { return r.R.length; } },
       { k: "_from", l: "Top JUCO sources", t: "JUCOs it recruits from most", cls: "l", nosort: true, v: function (r) { return Object.keys(r.j).sort(function (a, b) { return r.j[b] - r.j[a]; }).slice(0, 5).map(function (id) { return S[id].short + " " + r.j[id]; }).join(", "); },
-        cell: function (r) { return Object.keys(r.j).sort(function (a, b) { return r.j[b] - r.j[a]; }).slice(0, 5).map(function (id, i) { return [i ? ", " : "", link("w-" + id, S[id].short), " " + r.j[id]]; }); } }];
-    return table({ id: "where-d1", title: (lv === "all" ? "D1 and NAIA" : lv) + " Programs and Their JUCO Sources", cols: cols, rows: rows, sort: { k: "_n", dir: -1 }, file: "program-juco-sources" });
+        cell: function (r) { return Object.keys(r.j).sort(function (a, b) { return r.j[b] - r.j[a]; }).slice(0, 5).map(function (id, i) { return [i ? ", " : "", link("w-" + id + "~" + r.f.id, S[id].short), " " + r.j[id]]; }); } }];
+    return table({ id: "where-d1", title: (lv === "all" ? "Four-Year" : lv) + " Programs and Their JUCO Sources", note: "Click a school for every JUCO player it added", cols: cols, rows: rows, sort: { k: "_n", dir: -1 }, file: "program-juco-sources" });
   }
   function whereNotes() {
     return h("section", { class: "infobox" }, h("h3", null, "How this was built"), h("ul", null,
-      h("li", null, "Every roster from " + XF.first + " to " + XF.last + " for the D1 and NAIA programs above was read, and a player counts when his previous school is one of these junior colleges. He is counted once, in his first season on that roster."),
-      h("li", null, "It only sees a player's last school before that roster. A player who went JUCO to D2 to D1 counts for the D2, not the JUCO. D2, D3 and schools outside these five states are not counted yet."),
+      h("li", null, "Every roster from " + XF.first + " to " + XF.last + " for the D1 and NAIA programs above (and the D2 and D3 schools listed below) was read, and a player counts when his previous school is one of these junior colleges. He is counted once, in his first season on that roster."),
+      h("li", null, "It only sees a player's last school before that roster. A player who went JUCO to D2 to D1 counts for the D2, and his D1 roster may list the D2. Schools outside these five states are not counted."),
+      h("li", null, "D2 and D3 are being added school by school. Checked so far: " + XF.covered.filter(function (id) { var f = FOUR_BY_ID[id]; return f && (f.div === "D2" || f.div === "D3"); }).map(function (id) { return FOUR_BY_ID[id].short; }).join(", ") + ". Other D2 and D3 schools show no players yet because their rosters haven't been read."),
       h("li", null, "Many NAIA rosters have no Previous School column. For those, a JUCO only shows up when the school lists it with the high school, so NAIA counts run low."),
       h("li", null, "Extra players come from The Baseball Cube: a player with the same Cube player ID on a JUCO register and, in the same or a later season, a four-year register here counts for that JUCO. Cube's JUCO registers are thin before 2022, so this mostly fills 2022 on. Grand Rapids CC rosters were also name-matched against Cube's four-year registers."),
       h("li", null, "Seasons are spring seasons: " + XF.last + " is the current " + (XF.last - 1) + "-" + String(XF.last).slice(2) + " roster."),
       h("li", null, ["Gaps: ", XF.gaps.map(function (g, i) { var f = FOUR_BY_ID[g[0]]; return [i ? "; " : "", h("b", null, f ? f.name : g[0]), " (" + g[2] + ")"]; })])));
   }
-  function pageWhereOne(jid) {
+  function pageWhereOne(arg) {
+    var parts = arg.split("~"), jid = parts[0], dest = parts[1] && FOUR_BY_ID[parts[1]] ? parts[1] : null;
     var s = S[jid]; if (!s) return notFound();
     setNav("where"); document.title = s.name + " Placements | " + SITE;
-    var d = xSummary(jid, "D1"), n = xSummary(jid, "NAIA"), x = xSummary(jid, wUI.lv), t = xTier(d.n3);
-    var rows = x.rows.map(function (r) { return { r: r }; });
+    var d = xSummary(jid, "D1"), n = xSummary(jid, "NAIA"), x = xSummary(jid, dest ? "all" : wUI.lv), t = xTier(d.n3);
+    var rows = x.rows.filter(function (r) { return !dest || r[1] === dest; }).map(function (r) { return { r: r }; });
+    var df = dest ? FOUR_BY_ID[dest] : null;
     var cols = [
       { k: "_y", l: "Season", t: "First season on that roster", v: function (o) { return o.r[2]; } },
       { k: "_nm", l: "Player", t: "Player", cls: "l", v: function (o) { return o.r[3]; }, cell: function (o) { return h("a", { href: "https://www.google.com/search?q=" + encodeURIComponent('"' + o.r[3] + '" baseball'), target: "_blank", rel: "noopener noreferrer", title: "Search Google" }, o.r[3]); }, asc: true },
-      { k: "_lv", l: "Level", t: "D1 or NAIA", cls: "l", v: function (o) { return lvOf(o.r); }, asc: true },
-      { k: "_d1", l: "School", t: "Where he went", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[1]] || {}).name || o.r[1]; }, cell: function (o) { return d1Tag(o.r[1]); }, asc: true },
+      { k: "_lv", l: "Level", t: "D1, D2, D3 or NAIA", cls: "l", v: function (o) { return lvOf(o.r); }, asc: true },
+      { k: "_d1", l: "School", t: "Where he went", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[1]] || {}).name || o.r[1]; }, cell: function (o) { return d1Tag(o.r[1], 0, jid); }, asc: true },
       { k: "_cf", l: "Conference", t: "Conference", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[1]] || {}).conf || ""; }, asc: true }];
     cols.forEach(function (c) { if (!c.cell && c.v) c.cell = c.v; });
     return [crumbs([["Home", "home"], ["Where They Go", "where"], [s.name]]),
       h("div", { class: "pagehead" }, logo(s), h("div", { class: "meta" }, h("h1", null, s.name + ": Where They Go"),
-        h("p", null, h("span", { class: "tier " + t[1] }, t[0]), " · D1: ", h("b", null, d.n3), " in the last three seasons, ", h("b", null, d.n), " since " + XF.first + " · NAIA: ", h("b", null, n.n3), " last three, ", h("b", null, n.n), " since " + XF.first),
-        lvChips(),
+        h("p", null, h("span", { class: "tier " + t[1] }, t[0]), " · ", LVS.map(function (L, i) { var q = xSummary(jid, L); return [i ? " · " : "", L + ": ", h("b", null, q.n3), " last three, ", h("b", null, q.n), " since " + XF.first]; })),
+        dest ? h("p", null, "Showing only ", d1Tag(dest), " · ", link("w-" + jid, "Show all schools")) : lvChips(),
         h("p", null, sparkBars(x.by), " ", h("small", { class: "unq" }, LV_LABEL[wUI.lv] + ", " + XF.first + "-" + XF.last)),
-        x.top.length ? h("p", { class: "dests" }, h("strong", null, "Destinations: "), x.top.map(function (id) { return d1Tag(id, x.dest[id]); })) : h("p", { class: "unq" }, "No " + LV_LABEL[wUI.lv] + " players found on the rosters checked."),
+        x.top.length ? h("p", { class: "dests" }, h("strong", null, "Destinations: "), x.top.map(function (id) { return d1Tag(id, x.dest[id], jid); })) : h("p", { class: "unq" }, "No " + LV_LABEL[wUI.lv] + " players found on the rosters checked."),
         h("p", null, link("t-" + jid, "Freshman stats"), " · ", link("where", "All JUCOs")))),
-      x.n ? table({ id: "w1-" + jid, title: LV_LABEL[wUI.lv] + " Players From " + s.short, cols: cols, rows: rows, sort: { k: "_y", dir: -1 }, file: slug(s.short) + "-placements" }) : null, whereNotes()];
+      rows.length ? table({ id: "w1-" + jid, title: (df ? s.short + " Players at " + df.name : LV_LABEL[wUI.lv] + " Players From " + s.short), cols: cols, rows: rows, sort: { k: "_y", dir: -1 }, file: slug(s.short) + (df ? "-to-" + df.id : "-placements") }) : null, whereNotes()];
+  }
+  function pageFourOne(fid) {
+    var f = FOUR_BY_ID[fid]; if (!f) return notFound();
+    setNav("where"); document.title = f.name + " JUCO Players | " + SITE;
+    var R = XF.rows.filter(function (r) { return r[1] === fid; }), j = {};
+    R.forEach(function (r) { j[r[0]] = (j[r[0]] || 0) + 1; });
+    var n3 = R.filter(function (r) { return r[2] >= RECENT_FROM; }).length;
+    var cols = [
+      { k: "_y", l: "Season", t: "First season on that roster", v: function (o) { return o.r[2]; } },
+      { k: "_nm", l: "Player", t: "Player", cls: "l", v: function (o) { return o.r[3]; }, cell: function (o) { return h("a", { href: "https://www.google.com/search?q=" + encodeURIComponent('"' + o.r[3] + '" baseball'), target: "_blank", rel: "noopener noreferrer", title: "Search Google" }, o.r[3]); }, asc: true },
+      { k: "_j", l: "JUCO", t: "Junior college he came from", cls: "l school", v: function (o) { return (S[o.r[0]] || {}).name || o.r[0]; }, cell: function (o) { var s = S[o.r[0]]; return s ? [logo(s, "mini"), link("w-" + s.id + "~" + fid, s.name)] : o.r[0]; }, asc: true },
+      { k: "_st", l: "St", t: "JUCO state", cls: "l", v: function (o) { return (S[o.r[0]] || {}).state || ""; }, asc: true }];
+    var covered = XF.covered.indexOf(fid) >= 0;
+    return [crumbs([["Home", "home"], ["Where They Go", "where"], [f.name]]),
+      h("div", { class: "pagehead" }, fourLogo(f), h("div", { class: "meta" }, h("h1", null, f.name + ": JUCO Players"),
+        h("p", null, DIV_LABEL[f.div] + " · " + f.conf + " · " + f.state + " · ", h("b", null, n3), " JUCO players in the last three seasons, ", h("b", null, R.length), " since " + XF.first),
+        R.length ? h("p", { class: "dests" }, h("strong", null, "From: "), Object.keys(j).sort(function (a, b) { return j[b] - j[a]; }).map(function (id, i) { return [i ? ", " : "", link("w-" + id + "~" + fid, (S[id] || {}).short || id), " " + j[id]]; })) : h("p", { class: "unq" }, covered ? "No players from these junior colleges found on its rosters." : "This school's rosters haven't been checked yet."),
+        h("p", null, link("where", "All JUCOs")))),
+      R.length ? table({ id: "x1-" + fid, title: "JUCO Players at " + f.short, cols: cols, rows: R.map(function (r) { return { r: r }; }), sort: { k: "_y", dir: -1 }, file: slug(f.short) + "-juco-players" }) : null, whereNotes()];
   }
   function whereBox(jid) {
     var d = xSummary(jid, "D1"), n = xSummary(jid, "NAIA"), t = xTier(d.n3), a = xSummary(jid, "all");
     return h("section", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "Where They Go")),
-      h("p", null, h("span", { class: "tier " + t[1] }, t[0]), " · D1: ", h("b", null, d.n3), " in the last three seasons (", d.n, " since " + XF.first + ") · NAIA: ", h("b", null, n.n3), " (", n.n, " since " + XF.first + ") ", link("w-" + jid, "See every player")),
-      a.top.length ? h("p", { class: "dests" }, a.top.slice(0, 10).map(function (id) { return d1Tag(id, a.dest[id]); })) : null);
+      h("p", null, h("span", { class: "tier " + t[1] }, t[0]), " · ", LVS.map(function (L, i) { var q = xSummary(jid, L); return [i ? " · " : "", L + ": ", h("b", null, q.n3), " (" + q.n + ")"]; }), " in the last three seasons (since " + XF.first + ") ", link("w-" + jid, "See every player")),
+      a.top.length ? h("p", { class: "dests" }, a.top.slice(0, 10).map(function (id) { return d1Tag(id, a.dest[id], jid); })) : null);
   }
 
   function pageGlossary() {
@@ -876,6 +904,7 @@
     if (hsh === "sources") return pageSources();
     if (hsh === "where") return pageWhere();
     if (hsh.indexOf("w-") === 0) return pageWhereOne(hsh.slice(2));
+    if (hsh.indexOf("x-") === 0) return pageFourOne(hsh.slice(2));
     if (hsh === "teams") return pageTeams();
     if (hsh === "leaders") return pageLeaders();
     if (hsh === "rankings") return pageRankings();

@@ -327,3 +327,5 @@ html.m .cmini { height: 18px; line-height: 18px; font-size: 11px; }
 .spark i.rec { background: var(--navy); }
 .dests { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 table.stats td .dests { flex-wrap: nowrap; }
+a.ctag { text-decoration: none; cursor: pointer; }
+a.ctag:hover, a.ctag:focus-visible { filter: brightness(1.15); outline: 2px solid var(--c2, #9aa5b1); outline-offset: 1px; }

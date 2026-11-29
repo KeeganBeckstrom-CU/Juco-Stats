@@ -4,5 +4,6 @@ async function d23(id){
   let best=null;
   for(const t of T){ const r=await scan(t,yrs); const tot=r.split(' ## ')[0].split(' ').reduce((a,x)=>a+(+(x.split(':')[1]||'0').replace('*','')||0),0); if(!best||tot>best[0]) best=[tot,r,t]; if(tot>150) break; }
   window.__res=id+'|'+best[2]+'|'+best[1];
-  return window.__res.replace(/[=&?]/g,' ');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([window.__res],{type:'text/plain'})); a.download='d23-'+id+'.txt'; document.documentElement.appendChild(a); a.click();
+  const m=(best[1].split(' ## ')[1]||''); return (id+' '+best[1].split(' ## ')[0]+' m='+(m?m.split(';').length:0)).replace(/[=&?]/g,' ');
 }

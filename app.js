@@ -498,8 +498,13 @@
     if (favT.length) out.push(h("div", { class: "grid", style: "margin-top:12px" }, favT.map(function (s) { return teamCard(s, true); })));
     return h("div", { class: "section favs" }, out);
   }
+  // ---------- NJCAA division (2025-26) ----------
+  // From NJCAA 2025-26 baseball division listings and Region 4 / 24 standings. Bay and Bryant & Stratton (OH) weren't listed.
+  var NJD = {"hfc": "D2", "jc": "D2", "mcc": "D2", "mott": "D2", "sc": "D2", "sc4": "D2", "acc": "D2", "delta": "D3", "grcc": "D2", "mmc": "D2", "mcc-j": "D2", "gocc": "D2", "kvcc": "D2", "kcc": "D2", "lmc": "D2", "lcc": "D2", "mua": "D2", "vu": "D2", "csc": "D2", "tri-c": "D2", "escc": "D2", "lake": "D2", "hock": "D1", "lccc": "D3", "occ": "D1", "tscc": "D3", "ssc": "D1", "mchenry": "D1", "ohc": "D1", "triton": "D3", "kish": "D2", "kkc": "D1", "madison": "D2", "bhc": "D2", "rvc": "D2", "morton": "D2", "kankakee": "D2", "bs-wi": "D2", "svcc": "D2", "psc": "D2", "highland": "D2", "ecc": "D2", "mvcc": "D2", "matc": "D2", "ivcc": "D2", "sandburg": "D2", "clc": "D2", "harper": "D2", "jjc": "D3", "oakton": "D3", "cod": "D3", "wcc": "D3", "jalc": "D1", "swic": "D1", "lakeland": "D1", "wvc": "D1", "frontier": "D1", "ltc": "D1", "rlc": "D1", "kaskaskia": "D1", "sic": "D1", "olney": "D1", "shawnee": "D1", "heartland": "D2", "parkland": "D2", "icc": "D2", "jwcc": "D2", "dacc": "D2", "llcc": "D2", "lc": "D2", "src": "D2", "wtc": "D3"};
+  function njdOf(id) { return NJD[id] || ""; }
+  function njdTag(id) { var d = njdOf(id); return d ? h("span", { class: "njd njd-" + d.toLowerCase(), title: "NJCAA Division " + d.slice(1) + (d === "D1" ? " (full scholarships)" : d === "D2" ? " (tuition, fees and books)" : " (no athletic aid)") }, "NJCAA " + d) : h("span", { class: "njd", title: "NJCAA division not listed" }, "NJCAA ?"); }
   function teamCard(s, withStar) {
-    var a = h("a", { href: "#t-" + s.id, class: "tcard", style: "--c1:" + s.c1 }, logo(s), h("span", null, h("b", null, s.name), h("small", null, s.mascot + " · " + s.rec)));
+    var a = h("a", { href: "#t-" + s.id, class: "tcard", style: "--c1:" + s.c1 }, logo(s), h("span", null, h("b", null, s.name), h("small", null, s.mascot + " · " + (njdOf(s.id) ? "NJCAA " + njdOf(s.id) + " · " : "") + s.rec)));
     return withStar ? h("div", { class: "tcwrap" }, a, star("t", s.id, s.name)) : a;
   }
 
@@ -510,7 +515,7 @@
     var bio = [];
     function line(lbl, v) { if (v && v !== "NA") bio.push(h("p", null, h("strong", null, lbl + ": "), v)); }
     line("Position", p.pos); line("Bats/Throws", p.bt); line("Class", p.cls + " (2025-26)");
-    bio.push(h("p", null, h("strong", null, "School: "), tlink(s), " (" + s.div + ", " + s.state + ")"));
+    bio.push(h("p", null, h("strong", null, "School: "), tlink(s), " (" + s.div + ", " + s.state + ") ", njdTag(s.id)));
     bio.push(placeBox(s.id));
     line("High School", p.hs); line("Hometown", p.home); line("Previous School", p.prev); if (p.major && p.major !== "NA") bio.push(h("p", null, h("strong", null, "Major: "), majorLinks(p)));
     if (p.no) line("Uniform", "#" + p.no);
@@ -551,7 +556,7 @@
     var head = h("div", { class: "pagehead" }, logo(s),
       h("div", { class: "meta" }, h("h1", null, J.season + " " + s.name + " " + s.mascot, " ", star("t", s.id, s.name)),
         h("p", null, h("strong", null, "Record: "), s.rec),
-        h("p", null, h("strong", null, "Division: "), link("d-" + s.dslug, s.div), " · ", link("lg-" + slug(s.state), s.state)),
+        h("p", null, h("strong", null, "Division: "), njdTag(s.id), " · ", link("d-" + s.dslug, s.div), " · ", link("lg-" + slug(s.state), s.state)),
         h("p", null, h("strong", null, "Freshmen: "), (bat.length || pit.length) ? bat.length + " batters, " + pit.length + " pitchers" : ["none listed. This school's stats page gives no class years, so freshmen can't be picked out. ", link("sources", "See sources")]),
         h("p", null, h("strong", null, "Colors: "), h("span", { class: "swatch", style: "background:" + s.c1 }), s.c1 + "  ", h("span", { class: "swatch", style: "background:" + s.c2 }), s.c2),
         h("div", { class: "teambar", style: "background:linear-gradient(90deg," + s.c1 + " 70%," + s.c2 + " 70%)" })));
@@ -843,12 +848,13 @@
   function pageWhere() {
     setNav("where"); document.title = "Where They Go | " + SITE;
     var lv = wUI.lv;
-    var rows = schools.filter(function (s) { return wUI.state === "all" || s.state === wUI.state; }).map(function (s) {
+    var rows = schools.filter(function (s) { return (wUI.state === "all" || s.state === wUI.state) && (!wUI.nj || wUI.nj === "all" || njdOf(s.id) === wUI.nj); }).map(function (s) {
       var o = { s: s, x: xSummary(s.id, lv) }; LVS.forEach(function (L) { o[L] = xSummary(s.id, L); }); o.d = o.D1; return o;
     });
     var cols = [
       { k: "_school", l: "JUCO", t: "Junior college", cls: "l school", v: function (r) { return r.s.name; }, cell: function (r) { return [logo(r.s, "mini"), link("w-" + r.s.id, r.s.name)]; }, asc: true },
       { k: "_st", l: "St", t: "State", cls: "l", v: function (r) { return r.s.state; }, asc: true },
+      { k: "_nj", l: "JUCO Div", t: "NJCAA division (D1 full scholarships, D2 tuition/books, D3 no athletic aid)", cls: "l", v: function (r) { return njdOf(r.s.id) || "?"; }, cell: function (r) { return njdTag(r.s.id); }, asc: true },
       { k: "_d3", l: "D1 L3", t: "D1 players in the last three seasons (" + RECENT_FROM + "-" + XF.last + ")", v: function (r) { return r.d.n3; } },
       { k: "_dn", l: "D1 All", t: "D1 players, " + XF.first + "-" + XF.last, v: function (r) { return r.d.n; } },
       { k: "_23", l: "D2 L3", t: "D2 players in the last three seasons", v: function (r) { return r.D2.n3; } },
@@ -868,6 +874,7 @@
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Where They Go"),
         h("p", { class: "lede" }, "Where these junior colleges send players: " + summ + " in Michigan, Ohio, Indiana, Illinois and Wisconsin, " + XF.first + "-" + XF.last + " seasons. A JUCO with 10 or more D1 players in the last three seasons is marked as a D1 pipeline. The D2, D3 and NAIA columns show who else is already recruiting a JUCO. Click any school badge to see the players."),
         h("div", { class: "filters" }, h("label", { for: "w-state" }, "State "), h("select", { id: "w-state", onchange: function (e) { wUI.state = e.target.value; render(); } }, [["all", "All"]].concat(STATES.map(function (x) { return [x, x]; })).map(function (o) { return h("option", { value: o[0], selected: wUI.state === o[0] }, o[1]); })),
+          h("label", { for: "w-nj" }, " JUCO division "), h("select", { id: "w-nj", onchange: function (e) { wUI.nj = e.target.value; render(); } }, [["all", "All"], ["D1", "NJCAA D1"], ["D2", "NJCAA D2"], ["D3", "NJCAA D3"]].map(function (o) { return h("option", { value: o[0], selected: (wUI.nj || "all") === o[0] }, o[1]); })),
           h("span", { class: "plab" }, "Bars and destinations"), lvChips()))),
       table({ id: "where", title: "Placements by JUCO", note: "Click a JUCO for every player and where he went, or a school badge for the players who went there", cols: cols, rows: rows, sort: { k: lv === "NAIA" ? "_n3" : "_d3", dir: -1 }, file: "juco-placements" }),
       d1Section(lv), whereNotes()];
@@ -912,7 +919,7 @@
     cols.forEach(function (c) { if (!c.cell && c.v) c.cell = c.v; });
     return [crumbs([["Home", "home"], ["Where They Go", "where"], [s.name]]),
       h("div", { class: "pagehead" }, logo(s), h("div", { class: "meta" }, h("h1", null, s.name + ": Where They Go"),
-        h("p", null, tierTag(jid, true), " ", h("span", { class: "unq" }, xScore(jid).lean), " · ", h("span", { class: "tier " + t[1] }, t[0])),
+        h("p", null, njdTag(jid), " ", tierTag(jid, true), " ", h("span", { class: "unq" }, xScore(jid).lean), " · ", h("span", { class: "tier " + t[1] }, t[0])),
         h("p", null, LVS.map(function (L, i) { var q = xSummary(jid, L); return [i ? " · " : "", L + ": ", h("b", null, q.n3), " last three, ", h("b", null, q.n), " since " + XF.first]; })),
         dest ? h("p", null, "Showing only ", d1Tag(dest), " · ", link("w-" + jid, "Show all schools")) : lvChips(),
         h("p", null, sparkBars(x.by), " ", h("small", { class: "unq" }, LV_LABEL[wUI.lv] + ", " + XF.first + "-" + XF.last)),
@@ -930,7 +937,8 @@
       { k: "_y", l: "Season", t: "First season on that roster", v: function (o) { return o.r[2]; } },
       { k: "_nm", l: "Player", t: "Player", cls: "l", v: function (o) { return o.r[3]; }, cell: function (o) { return h("a", { href: "https://www.google.com/search?q=" + encodeURIComponent('"' + o.r[3] + '" baseball'), target: "_blank", rel: "noopener noreferrer", title: "Search Google" }, o.r[3]); }, asc: true },
       { k: "_j", l: "JUCO", t: "Junior college he came from", cls: "l school", v: function (o) { return (S[o.r[0]] || {}).name || o.r[0]; }, cell: function (o) { var s = S[o.r[0]]; return s ? [logo(s, "mini"), link("w-" + s.id + "~" + fid, s.name)] : o.r[0]; }, asc: true },
-      { k: "_st", l: "St", t: "JUCO state", cls: "l", v: function (o) { return (S[o.r[0]] || {}).state || ""; }, asc: true }];
+      { k: "_st", l: "St", t: "JUCO state", cls: "l", v: function (o) { return (S[o.r[0]] || {}).state || ""; }, asc: true },
+      { k: "_nj", l: "JUCO Div", t: "NJCAA division", cls: "l", v: function (o) { return njdOf(o.r[0]) || "?"; }, cell: function (o) { return njdTag(o.r[0]); }, asc: true }];
     var covered = XF.covered.indexOf(fid) >= 0;
     return [crumbs([["Home", "home"], ["Where They Go", "where"], [f.name]]),
       h("div", { class: "pagehead" }, fourLogo(f), h("div", { class: "meta" }, h("h1", null, f.name + ": JUCO Players"),

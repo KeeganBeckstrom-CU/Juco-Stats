@@ -45,3 +45,6 @@ Every player page, JUCO team page and four-year school page has a Notes box that
 
 ## Placement tiers
 Every JUCO gets a placement score: each player it sent to a four-year school counts by level (D1 4, D2 2.5, NAIA 2, D3 1.5), players from the last three seasons count double, and the total is divided by seasons + 3 so it reads as points per season. Tiers: **1 Elite Pipeline** 15+, **2 Strong Feeder** 10-15, **3 Steady Feeder** 6-10, **4 Developing** 3-6, **5 Limited** under 3. The tier shows on every player page (under School, with a level breakdown and top destinations), on Where They Go, and on each team's Where They Go box.
+
+## JUCO division
+Each junior college shows its NJCAA baseball division (D1 full scholarships, D2 tuition/fees/books, D3 no athletic aid) on its team page, team cards, player pages and Where They Go, where you can also filter by it. Source: NJCAA 2025-26 baseball division listings and the Region 4 and Region 24 standings. Bay College and Bryant & Stratton (Ohio) weren't listed and show "NJCAA ?".

@@ -89,7 +89,7 @@
       { k: "_top", l: lv === "all" ? "Top destinations" : "Top " + LV_LABEL[lv] + " destinations", t: "Most common destinations", cls: "l", nosort: true, v: function (r) { return r.x.top.slice(0, 4).map(function (id) { return (FOUR_BY_ID[id] || {}).short + " " + r.x.dest[id]; }).join(", "); }, cell: function (r) { return h("span", { class: "dests" }, r.x.top.slice(0, 4).map(function (id) { return d1Tag(id, r.x.dest[id], r.s.id); })); } }]);
     var cnt = function (L) { return XF.rows.filter(function (r) { return lvOf(r) === L; }).length; }, cov = function (L) { return XF.covered.filter(function (id) { return (FOUR_BY_ID[id] || {}).div === L; }).length; };
     var summ = LVS.filter(function (L) { return cov(L) > 0; }).map(function (L) { return cnt(L) + " " + L + " players on " + cov(L) + " " + L + " rosters"; }).join(", ");
-    return [crumbs([["Home", "home"], ["Where They Go"]]),
+    return [crumbs([["Home", "home"], ["Where They Go"]]), tabs([["where", "Placements"], ["outcomes", "Transfer outcomes"]], "where"),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Where They Go"),
         h("p", { class: "lede" }, "Where these junior colleges send players: " + summ + " in Michigan, Ohio, Indiana, Illinois and Wisconsin, " + XF.first + "-" + XF.last + " seasons. Each JUCO gets a placement tier (1-5) from how many players it sends and to what level. The D2, D3 and NAIA columns show who else is already recruiting a JUCO. Click any school badge to see the players."),
         h("div", { class: "filters" }, h("label", { for: "w-state" }, "State "), h("select", { id: "w-state", onchange: function (e) { wUI.state = e.target.value; render(); } }, [["all", "All"]].concat(STATES.map(function (x) { return [x, x]; })).map(function (o) { return h("option", { value: o[0], selected: wUI.state === o[0] }, o[1]); })),
@@ -137,7 +137,9 @@
       { k: "_nm", l: "Player", t: "Player", cls: "l", v: function (o) { return o.r[3]; }, cell: function (o) { return h("a", { href: "https://www.google.com/search?q=" + encodeURIComponent('"' + o.r[3] + '" baseball'), target: "_blank", rel: "noopener noreferrer", title: "Search Google" }, o.r[3]); }, asc: true },
       { k: "_lv", l: "Level", t: "D1, D2, D3 or NAIA", cls: "l", v: function (o) { return lvOf(o.r); }, asc: true },
       { k: "_d1", l: "School", t: "Where he went", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[1]] || {}).name || o.r[1]; }, cell: function (o) { return d1Tag(o.r[1], 0, jid); }, asc: true },
-      { k: "_cf", l: "Conference", t: "Conference", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[1]] || {}).conf || ""; }, asc: true }];
+      { k: "_cf", l: "Conference", t: "Conference", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[1]] || {}).conf || ""; }, asc: true },
+      { k: "_res", l: "4-yr result", t: "His four-year OPS+ (hitters) or ERA+ (pitchers), first two seasons. 100 = conference average, higher is better. Blank: no four-year stat line (under 50 PA or 15 IP, or not matched)", v: function (o) { var x = outOfX(o.r); return x ? trPlus(x) : ""; }, cell: function (o) { return trResult(outOfX(o.r)); } },
+      { k: "_reg", l: "Regular", t: "Had 60%+ of a lineup spot's at-bats or 8%+ of team innings in either of his first two seasons", cls: "l", v: function (o) { var x = outOfX(o.r); return x ? (trReg(x) ? "Yes" : "No") : ""; } }];
     cols.forEach(function (c) { if (!c.cell && c.v) c.cell = c.v; });
     return [crumbs([["Home", "home"], ["Where They Go", "where"], [s.name]]),
       h("div", { class: "pagehead" }, logo(s), h("div", { class: "meta" }, h("h1", null, s.name + ": Where They Go"),
@@ -147,6 +149,7 @@
         h("p", null, sparkBars(x.by), " ", h("small", { class: "unq" }, LV_LABEL[wUI.lv] + ", " + XF.first + "-" + XF.last)),
         x.top.length ? h("p", { class: "dests" }, h("strong", null, "Destinations: "), x.top.map(function (id) { return d1Tag(id, x.dest[id], jid); })) : h("p", { class: "unq" }, "No " + LV_LABEL[wUI.lv] + " players found on the rosters checked."),
         h("p", null, link("t-" + jid, "Freshman stats"), " · ", link("where", "All JUCOs")))), noteBox("t:" + jid, s.name),
+      outcomeBox(TR_ALL.filter(function (o) { return o.r[1] === jid; }), s.short, function () { oUI.j = jid; }),
       rows.length ? table({ id: "w1-" + jid, title: (df ? s.short + " Players at " + df.name : LV_LABEL[wUI.lv] + " Players From " + s.short), cols: cols, rows: rows, sort: { k: "_y", dir: -1 }, file: slug(s.short) + (df ? "-to-" + df.id : "-placements") }) : null, whereNotes()];
   }
   function pageFourOne(fid) {
@@ -160,12 +163,15 @@
       { k: "_nm", l: "Player", t: "Player", cls: "l", v: function (o) { return o.r[3]; }, cell: function (o) { return h("a", { href: "https://www.google.com/search?q=" + encodeURIComponent('"' + o.r[3] + '" baseball'), target: "_blank", rel: "noopener noreferrer", title: "Search Google" }, o.r[3]); }, asc: true },
       { k: "_j", l: "JUCO", t: "Junior college he came from", cls: "l school", v: function (o) { return (S[o.r[0]] || {}).name || o.r[0]; }, cell: function (o) { var s = S[o.r[0]]; return s ? [logo(s, "mini"), link("w-" + s.id + "~" + fid, s.name)] : o.r[0]; }, asc: true },
       { k: "_st", l: "St", t: "JUCO state", cls: "l", v: function (o) { return (S[o.r[0]] || {}).state || ""; }, asc: true },
-      { k: "_nj", l: "JUCO Div", t: "NJCAA division", cls: "l", v: function (o) { return njdOf(o.r[0]) || "?"; }, cell: function (o) { return njdTag(o.r[0]); }, asc: true }];
+      { k: "_nj", l: "JUCO Div", t: "NJCAA division", cls: "l", v: function (o) { return njdOf(o.r[0]) || "?"; }, cell: function (o) { return njdTag(o.r[0]); }, asc: true },
+      { k: "_res", l: "4-yr result", t: "His OPS+ (hitters) or ERA+ (pitchers) here, first two seasons. 100 = conference average, higher is better. Blank: no stat line (under 50 PA or 15 IP, or not matched)", v: function (o) { var x = outOfX(o.r); return x ? trPlus(x) : ""; }, cell: function (o) { return trResult(outOfX(o.r)); } },
+      { k: "_reg", l: "Regular", t: "Had 60%+ of a lineup spot's at-bats or 8%+ of team innings in either of his first two seasons", cls: "l", v: function (o) { var x = outOfX(o.r); return x ? (trReg(x) ? "Yes" : "No") : ""; } }];
     var covered = XF.covered.indexOf(fid) >= 0;
     return [crumbs([["Home", "home"], ["Where They Go", "where"], [f.name]]),
       h("div", { class: "pagehead" }, fourLogo(f), h("div", { class: "meta" }, h("h1", null, f.name + ": JUCO Players"),
         h("p", null, DIV_LABEL[f.div] + " · " + f.conf + " · " + f.state + " · ", h("b", null, n3), " JUCO players in the last three seasons, ", h("b", null, R.length), " since " + XF.first),
         R.length ? h("p", { class: "dests" }, h("strong", null, "From: "), Object.keys(j).sort(function (a, b) { return j[b] - j[a]; }).map(function (id, i) { return [i ? ", " : "", link("w-" + id + "~" + fid, (S[id] || {}).short || id), " " + j[id]]; })) : h("p", { class: "unq" }, covered ? "No players from these junior colleges found on its rosters." : "This school's rosters haven't been checked yet."),
         h("p", null, link("where", "All JUCOs")))), noteBox("x:" + fid, f.name),
+      outcomeBox(TR_ALL.filter(function (o) { return o.r[2] === fid; }), f.short + "'s JUCO", function () { oUI.f = fid; }),
       R.length ? table({ id: "x1-" + fid, title: "JUCO Players at " + f.short, cols: cols, rows: R.map(function (r) { return { r: r }; }), sort: { k: "_y", dir: -1 }, file: slug(f.short) + "-juco-players" }) : null, whereNotes()];
   }

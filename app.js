@@ -998,7 +998,7 @@
       { k: "_top", l: lv === "all" ? "Top destinations" : "Top " + LV_LABEL[lv] + " destinations", t: "Most common destinations", cls: "l", nosort: true, v: function (r) { return r.x.top.slice(0, 4).map(function (id) { return (FOUR_BY_ID[id] || {}).short + " " + r.x.dest[id]; }).join(", "); }, cell: function (r) { return h("span", { class: "dests" }, r.x.top.slice(0, 4).map(function (id) { return d1Tag(id, r.x.dest[id], r.s.id); })); } }]);
     var cnt = function (L) { return XF.rows.filter(function (r) { return lvOf(r) === L; }).length; }, cov = function (L) { return XF.covered.filter(function (id) { return (FOUR_BY_ID[id] || {}).div === L; }).length; };
     var summ = LVS.filter(function (L) { return cov(L) > 0; }).map(function (L) { return cnt(L) + " " + L + " players on " + cov(L) + " " + L + " rosters"; }).join(", ");
-    return [crumbs([["Home", "home"], ["Where They Go"]]),
+    return [crumbs([["Home", "home"], ["Where They Go"]]), tabs([["where", "Placements"], ["outcomes", "Transfer outcomes"]], "where"),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Where They Go"),
         h("p", { class: "lede" }, "Where these junior colleges send players: " + summ + " in Michigan, Ohio, Indiana, Illinois and Wisconsin, " + XF.first + "-" + XF.last + " seasons. Each JUCO gets a placement tier (1-5) from how many players it sends and to what level. The D2, D3 and NAIA columns show who else is already recruiting a JUCO. Click any school badge to see the players."),
         h("div", { class: "filters" }, h("label", { for: "w-state" }, "State "), h("select", { id: "w-state", onchange: function (e) { wUI.state = e.target.value; render(); } }, [["all", "All"]].concat(STATES.map(function (x) { return [x, x]; })).map(function (o) { return h("option", { value: o[0], selected: wUI.state === o[0] }, o[1]); })),
@@ -1046,7 +1046,9 @@
       { k: "_nm", l: "Player", t: "Player", cls: "l", v: function (o) { return o.r[3]; }, cell: function (o) { return h("a", { href: "https://www.google.com/search?q=" + encodeURIComponent('"' + o.r[3] + '" baseball'), target: "_blank", rel: "noopener noreferrer", title: "Search Google" }, o.r[3]); }, asc: true },
       { k: "_lv", l: "Level", t: "D1, D2, D3 or NAIA", cls: "l", v: function (o) { return lvOf(o.r); }, asc: true },
       { k: "_d1", l: "School", t: "Where he went", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[1]] || {}).name || o.r[1]; }, cell: function (o) { return d1Tag(o.r[1], 0, jid); }, asc: true },
-      { k: "_cf", l: "Conference", t: "Conference", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[1]] || {}).conf || ""; }, asc: true }];
+      { k: "_cf", l: "Conference", t: "Conference", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[1]] || {}).conf || ""; }, asc: true },
+      { k: "_res", l: "4-yr result", t: "His four-year OPS+ (hitters) or ERA+ (pitchers), first two seasons. 100 = conference average, higher is better. Blank: no four-year stat line (under 50 PA or 15 IP, or not matched)", v: function (o) { var x = outOfX(o.r); return x ? trPlus(x) : ""; }, cell: function (o) { return trResult(outOfX(o.r)); } },
+      { k: "_reg", l: "Regular", t: "Had 60%+ of a lineup spot's at-bats or 8%+ of team innings in either of his first two seasons", cls: "l", v: function (o) { var x = outOfX(o.r); return x ? (trReg(x) ? "Yes" : "No") : ""; } }];
     cols.forEach(function (c) { if (!c.cell && c.v) c.cell = c.v; });
     return [crumbs([["Home", "home"], ["Where They Go", "where"], [s.name]]),
       h("div", { class: "pagehead" }, logo(s), h("div", { class: "meta" }, h("h1", null, s.name + ": Where They Go"),
@@ -1056,6 +1058,7 @@
         h("p", null, sparkBars(x.by), " ", h("small", { class: "unq" }, LV_LABEL[wUI.lv] + ", " + XF.first + "-" + XF.last)),
         x.top.length ? h("p", { class: "dests" }, h("strong", null, "Destinations: "), x.top.map(function (id) { return d1Tag(id, x.dest[id], jid); })) : h("p", { class: "unq" }, "No " + LV_LABEL[wUI.lv] + " players found on the rosters checked."),
         h("p", null, link("t-" + jid, "Freshman stats"), " · ", link("where", "All JUCOs")))), noteBox("t:" + jid, s.name),
+      outcomeBox(TR_ALL.filter(function (o) { return o.r[1] === jid; }), s.short, function () { oUI.j = jid; }),
       rows.length ? table({ id: "w1-" + jid, title: (df ? s.short + " Players at " + df.name : LV_LABEL[wUI.lv] + " Players From " + s.short), cols: cols, rows: rows, sort: { k: "_y", dir: -1 }, file: slug(s.short) + (df ? "-to-" + df.id : "-placements") }) : null, whereNotes()];
   }
   function pageFourOne(fid) {
@@ -1069,43 +1072,160 @@
       { k: "_nm", l: "Player", t: "Player", cls: "l", v: function (o) { return o.r[3]; }, cell: function (o) { return h("a", { href: "https://www.google.com/search?q=" + encodeURIComponent('"' + o.r[3] + '" baseball'), target: "_blank", rel: "noopener noreferrer", title: "Search Google" }, o.r[3]); }, asc: true },
       { k: "_j", l: "JUCO", t: "Junior college he came from", cls: "l school", v: function (o) { return (S[o.r[0]] || {}).name || o.r[0]; }, cell: function (o) { var s = S[o.r[0]]; return s ? [logo(s, "mini"), link("w-" + s.id + "~" + fid, s.name)] : o.r[0]; }, asc: true },
       { k: "_st", l: "St", t: "JUCO state", cls: "l", v: function (o) { return (S[o.r[0]] || {}).state || ""; }, asc: true },
-      { k: "_nj", l: "JUCO Div", t: "NJCAA division", cls: "l", v: function (o) { return njdOf(o.r[0]) || "?"; }, cell: function (o) { return njdTag(o.r[0]); }, asc: true }];
+      { k: "_nj", l: "JUCO Div", t: "NJCAA division", cls: "l", v: function (o) { return njdOf(o.r[0]) || "?"; }, cell: function (o) { return njdTag(o.r[0]); }, asc: true },
+      { k: "_res", l: "4-yr result", t: "His OPS+ (hitters) or ERA+ (pitchers) here, first two seasons. 100 = conference average, higher is better. Blank: no stat line (under 50 PA or 15 IP, or not matched)", v: function (o) { var x = outOfX(o.r); return x ? trPlus(x) : ""; }, cell: function (o) { return trResult(outOfX(o.r)); } },
+      { k: "_reg", l: "Regular", t: "Had 60%+ of a lineup spot's at-bats or 8%+ of team innings in either of his first two seasons", cls: "l", v: function (o) { var x = outOfX(o.r); return x ? (trReg(x) ? "Yes" : "No") : ""; } }];
     var covered = XF.covered.indexOf(fid) >= 0;
     return [crumbs([["Home", "home"], ["Where They Go", "where"], [f.name]]),
       h("div", { class: "pagehead" }, fourLogo(f), h("div", { class: "meta" }, h("h1", null, f.name + ": JUCO Players"),
         h("p", null, DIV_LABEL[f.div] + " · " + f.conf + " · " + f.state + " · ", h("b", null, n3), " JUCO players in the last three seasons, ", h("b", null, R.length), " since " + XF.first),
         R.length ? h("p", { class: "dests" }, h("strong", null, "From: "), Object.keys(j).sort(function (a, b) { return j[b] - j[a]; }).map(function (id, i) { return [i ? ", " : "", link("w-" + id + "~" + fid, (S[id] || {}).short || id), " " + j[id]]; })) : h("p", { class: "unq" }, covered ? "No players from these junior colleges found on its rosters." : "This school's rosters haven't been checked yet."),
         h("p", null, link("where", "All JUCOs")))), noteBox("x:" + fid, f.name),
+      outcomeBox(TR_ALL.filter(function (o) { return o.r[2] === fid; }), f.short + "'s JUCO", function () { oUI.f = fid; }),
       R.length ? table({ id: "x1-" + fid, title: "JUCO Players at " + f.short, cols: cols, rows: R.map(function (r) { return { r: r }; }), sort: { k: "_y", dir: -1 }, file: slug(f.short) + "-juco-players" }) : null, whereNotes()];
   }
+  // ---------- transfer outcomes: how JUCO transfers did at the four-year level ----------
+  // Data: translation.js (window.TRANS). Rows are described at the top of that file.
+  var TR = window.TRANS || null, TRH = TR ? TR.h : [], TRP = TR ? TR.p : [];
+  var OUT_BY_X = {};
+  TRH.forEach(function (r) { if (r[20]) OUT_BY_X[r[1] + "|" + r[2] + "|" + r[20]] = { k: "h", r: r }; });
+  TRP.forEach(function (r) { if (r[17]) OUT_BY_X[r[1] + "|" + r[2] + "|" + r[17]] = { k: "p", r: r }; });
+  var TR_ALL = TRH.map(function (r) { return { k: "h", r: r }; }).concat(TRP.map(function (r) { return { k: "p", r: r }; }));
+  function outOfX(x) { return OUT_BY_X[x[0] + "|" + x[1] + "|" + x[3]] || null; }
+  function trReg(o) { return o.k === "h" ? o.r[19] : o.r[16]; }
+  function trPlus(o) { return o.k === "h" ? o.r[17] : o.r[15]; }
+  function trJPlus(o) { return o.k === "h" ? o.r[11] : o.r[10]; }
+  function trMed(a) { var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return !n ? NaN : n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+  // OPS+ / ERA+ badge: 100 = conference average.
+  function plusTag(v, kind) {
+    if (v == null || isNaN(v)) return "";
+    var c = v >= 110 ? "pl-good" : v < 90 ? "pl-low" : "pl-avg";
+    return h("span", { class: "plus " + c, title: (kind === "p" ? "ERA+" : "OPS+") + " " + Math.round(v) + ": 100 is conference average, higher is better" }, String(Math.round(v)));
+  }
+  function trResult(o) {
+    if (!o) return h("span", { class: "unq", title: "No four-year stat line found (fewer than 50 PA or 15 IP, or not matched)" }, "—");
+    return [plusTag(trPlus(o), o.k), " ", h("small", { class: "unq" }, o.k === "h" ? "OPS+" : "ERA+")];
+  }
+  // Summary box for a JUCO or a four-year school.
+  function outcomeBox(list, label, setFilter) {
+    var hh = list.filter(function (o) { return o.k === "h" && !o.r[5]; }), pp = list.filter(function (o) { return o.k === "p" && !o.r[5]; });
+    if (!hh.length && !pp.length) return null;
+    var allH = TRH.filter(function (r) { return !r[5]; }), allP = TRP.filter(function (r) { return !r[5]; });
+    var rate = function (L, i) { return L.length ? L.filter(function (o) { return (o.r || o)[i]; }).length / L.length : NaN; };
+    var bits = [];
+    if (hh.length) bits.push(h("li", null, h("b", null, hh.length + " hitter" + (hh.length === 1 ? "" : "s") + ": "), "median JUCO OPS+ " + Math.round(trMed(hh.map(function (o) { return o.r[11]; }))) + " → four-year OPS+ ", plusTag(trMed(hh.map(function (o) { return o.r[17]; })), "h"),
+      ". Became regulars: " + Math.round(rate(hh, 19) * 100) + "% (every JUCO: " + Math.round(rate(allH, 19) * 100) + "%)."));
+    if (pp.length) bits.push(h("li", null, h("b", null, pp.length + " pitcher" + (pp.length === 1 ? "" : "s") + ": "), "median JUCO K-BB% " + f1(trMed(pp.map(function (o) { return o.r[8] - o.r[9]; }))) + " → four-year ERA+ ", plusTag(trMed(pp.map(function (o) { return o.r[15]; })), "p"),
+      ". Became regulars: " + Math.round(rate(pp, 16) * 100) + "% (every JUCO: " + Math.round(rate(allP, 16) * 100) + "%)."));
+    return h("section", { class: "infobox outbox" }, h("h3", null, "How " + label + " transfers did at the next level"),
+      h("ul", null, bits),
+      h("p", { class: "unq" }, "Counts players with a stat line on both sides (60+ JUCO PA and 50+ four-year PA, or 15+ IP each), first two four-year seasons. OPS+ and ERA+: 100 is conference average. A regular had 60%+ of a lineup spot's at-bats or 8%+ of team innings. ",
+        h("a", { href: "#outcomes", onclick: function () { oUI.j = ""; oUI.f = ""; oUI.q = ""; oUI.lv = "all"; setFilter(); } }, "See every stat line →")));
+  }
+  var oUI = { k: "h", lv: "all", j: "", f: "", q: "" };
+  function pageOutcomes() {
+    setNav("where"); document.title = "Transfer Outcomes | " + SITE;
+    if (!TR) return [h("h1", null, "Transfer outcomes"), h("p", null, "The outcomes data didn't load. Refresh the page.")];
+    var hit = oUI.k === "h", q = oUI.q.toLowerCase();
+    var rows = TR_ALL.filter(function (o) {
+      var r = o.r, s = S[r[1]], f = FOUR_BY_ID[r[2]];
+      return o.k === oUI.k && (oUI.lv === "all" || r[3] === oUI.lv) && (!oUI.j || r[1] === oUI.j) && (!oUI.f || r[2] === oUI.f) &&
+        (!q || (r[0] + " " + (s ? s.name : r[1]) + " " + (f ? f.name + " " + f.short : r[2])).toLowerCase().indexOf(q) >= 0);
+    });
+    var jc = function (o) { var s = S[o.r[1]]; return s ? [logo(s, "mini"), link("w-" + s.id, s.short)] : o.r[1]; };
+    var fc = function (o) { return d1Tag(o.r[2]); };
+    var base = [
+      { k: "_y", l: "Season", t: "First season at the four-year school", v: function (o) { return o.r[4]; } },
+      { k: "_nm", l: "Player", t: "Player", cls: "l", v: function (o) { return o.r[0]; }, cell: function (o) { return [o.r[0], o.r[5] ? h("small", { class: "unq", title: "His second four-year school; left out of the Research numbers and the Projector so he isn't counted twice" }, " (2nd stop)") : null]; }, asc: true },
+      { k: "_j", l: "JUCO", t: "Junior college", cls: "l school", v: function (o) { return (S[o.r[1]] || {}).name || o.r[1]; }, cell: jc, asc: true },
+      { k: "_f", l: "Went to", t: "Four-year school", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[2]] || {}).name || o.r[2]; }, cell: fc, asc: true },
+      { k: "_lv", l: "Level", t: "D1, D2, D3 or NAIA", cls: "l", v: function (o) { return o.r[3]; }, asc: true }];
+    var cols = hit ? base.concat([
+      { k: "_jpa", l: "JUCO PA", t: "Plate appearances, whole JUCO career", v: function (o) { return o.r[7]; } },
+      { k: "_jl", l: "JUCO BA/OBP/SLG", t: "Whole JUCO career", nosort: true, v: function (o) { return r3(o.r[8]) + "/" + r3(o.r[9]) + "/" + r3(o.r[10]); } },
+      { k: "_jp", l: "JUCO OPS+", t: "JUCO OPS against his league (100 = average)", v: function (o) { return o.r[11]; }, cell: function (o) { return plusTag(o.r[11], "h"); } },
+      { k: "_fpa", l: "4-yr PA", t: "Plate appearances, first two four-year seasons", v: function (o) { return o.r[14]; } },
+      { k: "_fba", l: "4-yr BA", t: "Batting average, first two four-year seasons", v: function (o) { return o.r[15]; }, cell: function (o) { return r3(o.r[15]); } },
+      { k: "_fop", l: "4-yr OPS", t: "OPS, first two four-year seasons", v: function (o) { return o.r[16]; }, cell: function (o) { return r3(o.r[16]); } },
+      { k: "_fp", l: "4-yr OPS+", t: "Four-year OPS against his conference (100 = average)", v: function (o) { return o.r[17]; }, cell: function (o) { return plusTag(o.r[17], "h"); } },
+      { k: "_ch", l: "Change", t: "Four-year OPS+ minus JUCO OPS+", v: function (o) { return o.r[17] - o.r[11]; }, cell: function (o) { var d = o.r[17] - o.r[11]; return (d > 0 ? "+" : "") + d; } },
+      { k: "_rg", l: "Regular", t: "60%+ of a lineup spot's at-bats in either of his first two seasons", cls: "l", v: function (o) { return o.r[19] ? "Yes" : ""; } }])
+      : base.concat([
+      { k: "_jip", l: "JUCO IP", t: "Innings, whole JUCO career", v: function (o) { return o.r[6]; }, cell: function (o) { return f1(o.r[6]); } },
+      { k: "_je", l: "JUCO ERA", t: "Whole JUCO career", v: function (o) { return o.r[7]; }, cell: function (o) { return f2(o.r[7]); }, asc: true },
+      { k: "_jkb", l: "JUCO K-BB%", t: "Strikeout % minus walk %, whole JUCO career", v: function (o) { return Math.round((o.r[8] - o.r[9]) * 10) / 10; }, cell: function (o) { return f1(o.r[8] - o.r[9]); } },
+      { k: "_jp", l: "JUCO ERA+", t: "League ERA divided by his ERA (100 = average)", v: function (o) { return o.r[10]; }, cell: function (o) { return plusTag(o.r[10], "p"); } },
+      { k: "_fip", l: "4-yr IP", t: "Innings, first two four-year seasons", v: function (o) { return o.r[11]; }, cell: function (o) { return f1(o.r[11]); } },
+      { k: "_fe", l: "4-yr ERA", t: "ERA, first two four-year seasons", v: function (o) { return o.r[12]; }, cell: function (o) { return f2(o.r[12]); }, asc: true },
+      { k: "_fkb", l: "4-yr K-BB%", t: "Strikeout % minus walk %, first two four-year seasons", v: function (o) { return Math.round((o.r[13] - o.r[14]) * 10) / 10; }, cell: function (o) { return f1(o.r[13] - o.r[14]); } },
+      { k: "_fp", l: "4-yr ERA+", t: "Conference ERA divided by his ERA (100 = average)", v: function (o) { return o.r[15]; }, cell: function (o) { return plusTag(o.r[15], "p"); } },
+      { k: "_rg", l: "Regular", t: "8%+ of team innings in either of his first two seasons", cls: "l", v: function (o) { return o.r[16] ? "Yes" : ""; } }]);
+    var jOpts = Object.keys(TR_ALL.reduce(function (a, o) { a[o.r[1]] = 1; return a; }, {})).filter(function (id) { return S[id]; }).sort(function (a, b) { return S[a].name.localeCompare(S[b].name); });
+    var fOpts = Object.keys(TR_ALL.reduce(function (a, o) { a[o.r[2]] = 1; return a; }, {})).filter(function (id) { return FOUR_BY_ID[id]; }).sort(function (a, b) { return FOUR_BY_ID[a].name.localeCompare(FOUR_BY_ID[b].name); });
+    var search = h("input", { type: "search", class: "q", placeholder: "Search players or schools", value: oUI.q });
+    search.addEventListener("input", function () { oUI.q = search.value; var pos = search.selectionStart; render(); var el = document.querySelector(".pagehead input.q"); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
+    var main = rows.filter(function (o) { return !o.r[5]; });
+    var medJ = trMed(main.map(trJPlus)), medF = trMed(main.map(trPlus)), reg = main.length ? main.filter(trReg).length / main.length : NaN;
+    return [crumbs([["Home", "home"], ["Where They Go", "where"], ["Transfer outcomes"]]),
+      tabs([["where", "Placements"], ["outcomes", "Transfer outcomes"]], "outcomes"),
+      h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Transfer Outcomes"),
+        h("p", { class: "lede" }, "How JUCO players from these five states actually did once they got to a four-year school: their whole JUCO line next to their first two four-year seasons. " + TRH.length + " hitters and " + TRP.length + " pitchers who transferred 2017-2026 and got real playing time on both sides. This is the data behind the ", link("proj", "Projector"), " and the ", link("research", "Research"), " page."),
+        h("div", { class: "filters" }, h("div", { class: "chips", style: "margin:0" }, [["h", "Hitters"], ["p", "Pitchers"]].map(function (x) { return h("button", { class: "chip", type: "button", "aria-pressed": oUI.k === x[0] ? "true" : "false", onclick: function () { oUI.k = x[0]; render(); } }, x[1]); })),
+          h("div", { class: "chips", style: "margin:0" }, ["all"].concat(LVS).map(function (x) { return h("button", { class: "chip", type: "button", "aria-pressed": oUI.lv === x ? "true" : "false", onclick: function () { oUI.lv = x; render(); } }, x === "all" ? "All levels" : x); }))),
+        h("div", { class: "filters" }, search,
+          h("label", { for: "o-j" }, "JUCO "), h("select", { id: "o-j", onchange: function (e) { oUI.j = e.target.value; render(); } }, [h("option", { value: "" }, "All")].concat(jOpts.map(function (id) { return h("option", { value: id, selected: oUI.j === id }, S[id].name); }))),
+          h("label", { for: "o-f" }, "Four-year "), h("select", { id: "o-f", onchange: function (e) { oUI.f = e.target.value; render(); } }, [h("option", { value: "" }, "All")].concat(fOpts.map(function (id) { return h("option", { value: id, selected: oUI.f === id }, FOUR_BY_ID[id].name); }))),
+          (oUI.j || oUI.f || oUI.q || oUI.lv !== "all") ? h("button", { class: "chip", type: "button", onclick: function () { oUI.j = ""; oUI.f = ""; oUI.q = ""; oUI.lv = "all"; render(); } }, "Clear filters") : null),
+        main.length ? h("p", { class: "outsum" }, h("b", null, main.length), " " + (hit ? "hitters" : "pitchers") + " shown · median JUCO " + (hit ? "OPS+" : "ERA+") + " ", plusTag(medJ, oUI.k), " → four-year ", plusTag(medF, oUI.k), " · ", h("b", null, Math.round(reg * 100) + "%"), " became regulars") : null)),
+      rows.length ? table({ id: "outcomes-" + oUI.k, title: rows.length + (hit ? " Hitters" : " Pitchers"), note: "JUCO career vs. first two four-year seasons. Hover a column for its meaning.", cols: cols, rows: rows, sort: { k: "_y", dir: -1 }, file: "transfer-outcomes-" + (hit ? "hitters" : "pitchers") }) : h("p", { class: "unq" }, "No players match."),
+      h("section", { class: "infobox" }, h("h3", null, "Reading this table"), h("ul", null,
+        h("li", null, h("b", null, "OPS+ and ERA+ "), "compare a player with his own league or conference that season. 100 is average and higher is better for both: 120 means 20% better than average. Colors: teal 110+, plain 90-109, red under 90."),
+        h("li", null, h("b", null, "JUCO line "), "is his whole JUCO career. The ", h("b", null, "four-year line"), " is his first two seasons there combined."),
+        h("li", null, h("b", null, "Who's included: "), "players with 60+ JUCO PA and 50+ four-year PA, or 15+ innings on both sides. A player who transferred but barely played isn't here, so check ", link("where", "Placements"), " for everyone who moved."),
+        h("li", null, h("b", null, "Cleaning: "), "the same player listed twice (a nickname, or two JUCOs with the same four-year line) was merged. A player's second four-year school is marked \"2nd stop\" and left out of the Research numbers and the Projector."),
+        h("li", null, "Stats: The Baseball Cube team pages, matched player by player. Built " + TR.updated + ".")))];
+  }
+
   // ---------- projector (JUCO line -> four-year projection) ----------
-  // Model and comps come from projection.js (the Nov 2026 translation study: 2,004 JUCO -> four-year transfers, 2017-2026).
-  // Hitters: four-year OPS+ = a + b * JUCO OPS+, fit per level. Pitchers: ln(four-year ERA-) = a + b * JUCO K-BB%, fit per level.
-  // Ranges are the real 10/25/75/90th percentile misses of past transfers around those fits.
-  // comps.h rows: [name, juco, four-year, level, year, juco seasons, PA, AVG, OBP, SLG, OPS+, K%, BB%, 4yr PA, 4yr AVG, 4yr OPS, 4yr OPS+, 4yr K%, regular]
-  // comps.p rows: [name, juco, four-year, level, year, IP, ERA, K%, BB%, ERA+, 4yr IP, 4yr ERA, 4yr K%, 4yr BB%, 4yr ERA+, regular]
-  var PJ = window.PROJ || null, PJL = ["NAIA", "D1", "D2", "D3"];
+  // Model and comps come from translation.js (TR.model; comps are TRH / TRP rows, first four-year stop only).
+  // Hitters: four-year OPS+ = a + b * JUCO OPS+, fit per level; projections above model.top[0] are pulled model.top[1] of the way back
+  // (in back-testing the very top projections ran high). Pitchers: ln(four-year ERA-) = a + b * JUCO K-BB%, fit per level; ERA+ = 10000 / ERA-.
+  // Ranges are the real 10/25/75/90th percentile misses of past transfers. Regular chance: logistic fit by level.
+  var PJ = TR ? TR.model : null, PJL = ["NAIA", "D1", "D2", "D3"];
   var PJ_LG = { MCCAA: "MCCAA (Michigan)", OCCAC: "OCCAC (Ohio)", R4: "NJCAA Region 4 (N. Illinois, Wisconsin)", R24: "NJCAA Region 24 (S. Illinois, Indiana)" };
-  var pjUI = { lv: "NAIA", role: "bat", state: "all", unc: false, short: false, q: "", man: { kind: "bat", lg: "MCCAA", pa: "180", avg: ".330", obp: ".430", slg: ".520", k: "15", bb: "12", ip: "60", era: "3.60", kp: "25", bbp: "10" } };
+  var PJ_COMP_H = TRH.filter(function (r) { return !r[5]; }), PJ_COMP_P = TRP.filter(function (r) { return !r[5]; });
+  var pjUI = { lv: "NAIA", role: "bat", state: "all", unc: false, short: false, q: "", cmp: { pick: "", name: "", avg: ".300", obp: ".390", slg: ".450", k: "17", era: "5.00", kp: "19", bbp: "10" },
+    man: { kind: "bat", lg: "MCCAA", pa: "180", avg: ".330", obp: ".430", slg: ".520", k: "15", bb: "12", ip: "60", era: "3.60", kp: "25", bbp: "10" } };
+  // Sample-size and extreme-line adjustments (apply before the fit): a short line is pulled toward average by how much smaller
+  // it is than a typical study player's (214 PA / 54 IP), and anything past the study's 90th percentile counts half.
+  var PJ_ADJ = { h: { ref: 214, k: 200, to: 100, soft: 166 }, p: { ref: 54, k: 40, to: 10, soft: 22 } };
+  function pjAdj(kind, v, n) {
+    var A = PJ_ADJ[kind], f = isNaN(n) || n == null ? 1 : Math.min(1, (n / (n + A.k)) / (A.ref / (A.ref + A.k)));
+    var adj = A.to + (v - A.to) * f, use = adj > A.soft ? A.soft + 0.5 * (adj - A.soft) : adj;
+    return { f: f, adj: adj, use: use };
+  }
   function pjLg(s) { return /^MCCAA/.test(s.div) ? "MCCAA" : /^OCCAC/.test(s.div) ? "OCCAC" : /Region 24/.test(s.div) ? "R24" : "R4"; }
   function pjLogit(a, x) { return 1 / (1 + Math.exp(-(a[0] + a[1] * x))); }
   function pjWord(v) { return v >= 120 ? "well above average" : v >= 105 ? "above average" : v >= 95 ? "about average" : v >= 85 ? "below average" : "well below average"; }
-  function pjPct(x) { return Math.round(x * 100) + "%"; }
-  function pjMed(a) { var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return !n ? NaN : n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+  // Chance of a regular role, in words.
+  function pjChance(p) { return p >= 0.75 ? "Very likely" : p >= 0.6 ? "Likely" : p >= 0.45 ? "Toss-up" : p >= 0.3 ? "Unlikely" : "Long shot"; }
+  function pjIn10(p) { return "about " + Math.max(1, Math.min(9, Math.round(p * 10))) + " in 10"; }
+  function pjChanceTag(p) { return h("span", { class: "chance ch-" + pjChance(p).toLowerCase().replace(/[^a-z]/g, ""), title: "Players like him became regulars " + pjIn10(p) + " times" }, pjChance(p)); }
   // Core projections from plain numbers (rates in percent).
   function pjH(lg, lv, x) {
     var e = PJ.lgH[lg], m = PJ.h[lv];
-    var opsp = x.opsp != null && !isNaN(x.opsp) ? x.opsp : 100 * (x.obp / e[0] + x.slg / e[1] - 1);
-    var mid = m.a + m.b * opsp, pavg = m.avg[0] + m.avg[1] * x.avg;
-    return { kind: "bat", n: x.pa, avg: x.avg, iso: x.slg - x.avg, k: x.k, bb: x.bb, opsp: opsp, mid: mid,
+    var raw = x.opsp != null && !isNaN(x.opsp) ? x.opsp : 100 * (x.obp / e[0] + x.slg / e[1] - 1);
+    var A = pjAdj("h", raw, x.pa), opsp = A.use, mid0 = m.a + m.b * opsp, T = PJ.top[0], mid = mid0 > T ? T + PJ.top[1] * (mid0 - T) : mid0;
+    var pavg = m.avg[0] + m.avg[1] * x.avg;
+    return { kind: "bat", n: x.pa, avg: x.avg, obp: x.obp, slg: x.slg, iso: x.slg - x.avg, k: x.k, bb: x.bb, opsp: raw, A: A, capped: A.adj > m.cap, mid0: mid0, mid: mid, a: m.a, b: m.b,
       R: m.eq.map(function (q) { return mid + q; }), ops: m.ops[0] + m.ops[1] * mid, pavg: pavg, avgR: [pavg + m.avgq[1], pavg + m.avgq[2]],
-      pk: isNaN(x.k) ? NaN : m.k[0] + m.k[1] * x.k, reg: pjLogit(m.reg, opsp) };
+      pk: isNaN(x.k) ? NaN : m.k[0] + m.k[1] * x.k, reg: pjLogit(m.reg, opsp), lg: lg };
   }
   function pjP(lg, lv, x) {
-    var m = PJ.p[lv], eraP = x.era > 0 ? 100 * PJ.lgP[lg] / x.era : x.era === 0 ? 300 : NaN, kbb = x.k - x.bb, lm = m.a + m.b * kbb;
-    return { kind: "pit", n: x.ip, era: x.era, k: x.k, bb: x.bb, kbb: kbb, eraP: eraP, mid: 10000 / Math.exp(lm),
+    var m = PJ.p[lv], eraP = x.era > 0 ? 100 * PJ.lgP[lg] / x.era : x.era === 0 ? 300 : NaN, kbb0 = x.k - x.bb, A = pjAdj("p", kbb0, x.ip), kbb = A.use, lm = m.a + m.b * kbb;
+    return { kind: "pit", n: x.ip, era: x.era, k: x.k, bb: x.bb, kbb: kbb0, A: A, capped: A.adj > m.cap, eraP: eraP, lm: lm, mid: 10000 / Math.exp(lm), a: m.a, b: m.b,
       R: [3, 2, 1, 0].map(function (i) { return 10000 / Math.exp(lm + m.eq[i]); }), pera: m.lgERA * Math.exp(lm) / 100,
-      pk: m.k[0] + m.k[1] * x.k, pbb: m.bb[0] + m.bb[1] * x.bb, reg: pjLogit(m.reg, kbb) };
+      pk: m.k[0] + m.k[1] * x.k, pbb: m.bb[0] + m.bb[1] * x.bb, reg: pjLogit(m.reg, kbb), lg: lg };
   }
   function pjBat(b, lv) { return pjH(pjLg(S[b.p.sid]), lv, { pa: b.PA, avg: b.BA, obp: b.OBP, slg: b.SLG, k: b.PA ? 100 * b.SO / b.PA : NaN, bb: b.PA ? 100 * b.BB / b.PA : NaN }); }
   function pjPit(r, lv) { var bf = r.outs + r.H + r.BB + (r.HBP || 0); return pjP(pjLg(S[r.p.sid]), lv, { ip: r.outs / 3, era: r.ERA, k: bf ? 100 * r.SO / bf : NaN, bb: bf ? 100 * r.BB / bf : NaN }); }
@@ -1114,8 +1234,8 @@
       .sort(function (a, b) { return a[0] - b[0]; }).slice(0, 10).map(function (z) { return z[1]; });
   }
   function pjComps(x, lv) {
-    if (x.kind === "bat") return pjNearest(PJ.comps.h.filter(function (r) { return r[3] === lv; }), function (r) { return [r[10], r[7], r[9] - r[7], r[11], r[12]]; }, [x.opsp, x.avg, x.iso, x.k, x.bb], [39.1, .0565, .0846, 6.23, 3.99], [2, 1, 1, 1, 1]);
-    return pjNearest(PJ.comps.p.filter(function (r) { return r[3] === lv; }), function (r) { return [r[7] - r[8], r[7], r[8], Math.min(r[9], 300)]; }, [x.kbb, x.k, x.bb, Math.min(x.eraP, 300)], [8.44, 6.94, 4.45, 60], [2, 1, 1, 1]);
+    if (x.kind === "bat") return pjNearest(PJ_COMP_H.filter(function (r) { return r[3] === lv; }), function (r) { return [r[11], r[8], r[10] - r[8], r[12], r[13]]; }, [x.opsp, x.avg, x.iso, x.k, x.bb], [39.1, .0565, .0846, 6.23, 3.99], [2, 1, 1, 1, 1]);
+    return pjNearest(PJ_COMP_P.filter(function (r) { return r[3] === lv; }), function (r) { return [r[8] - r[9], r[8], r[9], Math.min(r[10], 300)]; }, [x.kbb, x.k, x.bb, Math.min(x.eraP, 300)], [8.44, 6.94, 4.45, 60], [2, 1, 1, 1]);
   }
   function pjBar(x) {
     var lo = 30, hi = x.kind === "bat" ? 190 : 230, R = x.R;
@@ -1126,83 +1246,149 @@
       R.map(function (v) { return h("span", { class: "lb", style: "left:" + P(v) + "%" }, String(Math.round(v))); }));
   }
   // The big projection block: number, words, range bar, stat tiles.
-  function pjBlock(x, lv, who) {
+  function pjBlock(x, lv) {
     var bat = x.kind === "bat", u = bat ? "OPS+" : "ERA+";
-    var say = bat ? "That's " + pjWord(x.mid) + " for a " + lv + " hitter. His JUCO OPS+ is " + Math.round(x.opsp) + ", " + (x.opsp >= 100 ? Math.round(x.opsp - 100) + "% better" : Math.round(100 - x.opsp) + "% worse") + " than his league."
+    var say = bat ? "That's " + pjWord(x.mid) + " for a " + lv + " hitter. His JUCO OPS+ is " + Math.round(x.opsp) + ", meaning his OPS was " + (x.opsp >= 100 ? Math.round(x.opsp - 100) + "% better" : Math.round(100 - x.opsp) + "% worse") + " than his league's average."
       : "That's " + pjWord(x.mid) + " for a " + lv + " pitcher, or about a " + f2(x.pera) + " ERA where the typical " + lv + " conference ERA is " + f2(PJ.p[lv].lgERA) + ". His JUCO K-BB% is " + f1(x.kbb) + (isNaN(x.eraP) ? "" : " and his JUCO ERA+ is " + Math.round(x.eraP)) + ".";
-    var tiles = bat ? [[r3(x.pavg), "projected AVG (middle half " + r3(x.avgR[0]) + "–" + r3(x.avgR[1]) + ")"], [r3(x.ops), "projected OPS"], [isNaN(x.pk) ? "—" : Math.round(x.pk) + "%", "projected K%"], [pjPct(x.reg), "chance he becomes a regular"]]
-      : [[f2(x.pera), "projected ERA"], [Math.round(x.pk) + "%", "projected K%"], [Math.round(x.pbb) + "%", "projected BB%"], [pjPct(x.reg), "chance he becomes a regular"]];
+    var tiles = bat ? [[r3(x.pavg), "projected batting average"], [r3(x.ops), "projected OPS"], [isNaN(x.pk) ? "—" : Math.round(x.pk) + "%", "projected strikeout rate"], [pjChance(x.reg), "regular role: " + pjIn10(x.reg)]]
+      : [[f2(x.pera), "projected ERA"], [Math.round(x.pk) + "%", "projected strikeout rate"], [Math.round(x.pbb) + "%", "projected walk rate"], [pjChance(x.reg), "regular role: " + pjIn10(x.reg)]];
     var small = bat ? x.n < 60 : x.n < 15;
     return h("div", { class: "pjblock" },
-      who ? h("h3", null, who) : null,
       h("div", { class: "pjbig" }, h("b", null, String(Math.round(x.mid))), h("span", null, "projected four-year " + u + " at " + lv)),
       h("p", { class: "pjsay" }, say), pjBar(x),
-      h("p", { class: "unq pjleg" }, "Navy line: most likely. Teal: where the middle half of similar past transfers landed (" + Math.round(x.R[1]) + "–" + Math.round(x.R[2]) + "). Light teal: 8 in 10 (" + Math.round(x.R[0]) + "–" + Math.round(x.R[3]) + ")."),
+      h("p", { class: "unq pjleg" }, "Navy line: most likely. Teal: the middle half of similar past transfers landed here (" + Math.round(x.R[1]) + "–" + Math.round(x.R[2]) + "). Light teal: 8 in 10 did (" + Math.round(x.R[0]) + "–" + Math.round(x.R[3]) + ")."),
       h("dl", { class: "pjtiles" }, tiles.map(function (t) { return h("div", null, h("dt", null, t[0]), h("dd", null, t[1])); })),
+      x.capped ? h("p", { class: "pjwarn" }, "His line is beyond almost every past transfer (over " + (bat ? "JUCO OPS+ " + Math.round(PJ.h[lv].cap) : "K-BB% " + f1(PJ.p[lv].cap)) + "), so there's little history to project from. Lean on the comps.") : null,
       small ? h("p", { class: "pjwarn" }, "Only " + (bat ? Math.round(x.n) + " PA" : f1(x.n) + " IP") + ", below the study's minimum (" + (bat ? "60 PA" : "15 IP") + "). A line this short swings a lot, so treat this loosely.") : null);
   }
+  // "Show the math" for one projection.
+  function pjMath(x, lv) {
+    var bat = x.kind === "bat", e = PJ.lgH[x.lg], steps;
+    if (bat) {
+      steps = [
+        ["His league", PJ_LG[x.lg] + ": typical OBP " + r3(e[0]) + ", typical SLG " + r3(e[1]) + "."],
+        ["JUCO OPS+", "100 × (" + r3(x.obp) + " ÷ " + r3(e[0]) + " + " + r3(x.slg) + " ÷ " + r3(e[1]) + " − 1) = " + Math.round(x.opsp) + "."],
+        x.A.f < 0.995 ? ["Adjust for sample size", Math.round(x.n) + " PA is fewer than the " + PJ_ADJ.h.ref + " PA a typical player in the study had, so his OPS+ is pulled " + Math.round((1 - x.A.f) * 100) + "% of the way toward 100: " + Math.round(x.A.adj) + "."] : null,
+        x.A.adj > PJ_ADJ.h.soft ? ["Soften an extreme line", "Past " + PJ_ADJ.h.soft + " (higher than 9 in 10 past transfers), each extra point counts half: " + PJ_ADJ.h.soft + " + ½ × " + Math.round(x.A.adj - PJ_ADJ.h.soft) + " = " + Math.round(x.A.use) + "."] : null,
+        ["Carry it to " + lv, f1(x.a) + " + " + x.b.toFixed(2) + " × " + Math.round(x.A.use) + " = " + Math.round(x.mid0) + ". At " + lv + ", each 10 points of JUCO OPS+ has been worth about " + f1(x.b * 10) + " points."],
+        x.mid0 > PJ.top[0] ? ["Pull back the top", "Projections above " + PJ.top[0] + " ran high in testing, so the part above " + PJ.top[0] + " is cut in half: " + PJ.top[0] + " + ½ × " + Math.round(x.mid0 - PJ.top[0]) + " = " + Math.round(x.mid) + "."] : null,
+        ["Range", "Past transfers missed their projection by these amounts: 8 in 10 between " + Math.round(PJ.h[lv].eq[0]).toString().replace("-", "−") + " and +" + Math.round(PJ.h[lv].eq[3]) + ", half between " + Math.round(PJ.h[lv].eq[1]).toString().replace("-", "−") + " and +" + Math.round(PJ.h[lv].eq[2]) + "."]];
+    } else {
+      steps = [
+        ["K-BB%", f1(x.k) + "% strikeouts − " + f1(x.bb) + "% walks = " + f1(x.kbb) + "."],
+        x.A.f < 0.995 ? ["Adjust for sample size", f1(x.n) + " IP is fewer than the " + PJ_ADJ.p.ref + " IP a typical pitcher in the study had, so his K-BB% is pulled " + Math.round((1 - x.A.f) * 100) + "% of the way toward " + PJ_ADJ.p.to + ": " + f1(x.A.adj) + "."] : null,
+        x.A.adj > PJ_ADJ.p.soft ? ["Soften an extreme line", "Past " + PJ_ADJ.p.soft + " K-BB% (higher than 9 in 10 past transfers), each extra point counts half: " + f1(x.A.use) + "."] : null,
+        ["Carry it to " + lv, "Expected ERA− = e^(" + x.a.toFixed(2) + " " + (x.b < 0 ? "−" : "+") + " " + Math.abs(x.b).toFixed(4) + " × " + f1(x.A.use) + ") = " + Math.round(10000 / x.mid) + ", so ERA+ = 10000 ÷ " + Math.round(10000 / x.mid) + " = " + Math.round(x.mid) + "."],
+        ["ERA", "Typical " + lv + " conference ERA " + f2(PJ.p[lv].lgERA) + " × " + Math.round(10000 / x.mid) + " ÷ 100 = " + f2(x.pera) + "."],
+        ["Range", "Same idea as hitters: the spread is how far past transfers landed from their projection."]];
+    }
+    return h("details", { class: "pjmath" }, h("summary", null, "Show the math"), h("ol", null, steps.filter(Boolean).map(function (s) { return h("li", null, h("b", null, s[0] + ": "), s[1]); })),
+      h("p", { class: "unq" }, "Regular role: " + Math.round(x.reg * 100) + "% of players like him became regulars at " + lv + " (" + pjChance(x.reg).toLowerCase() + "). ", link("research", "How this was built →")));
+  }
   function pjCompTable(x, lv) {
-    var c = pjComps(x, lv), N = PJ.names, bat = x.kind === "bat";
-    var regs = c.filter(function (r) { return bat ? r[18] : r[15]; }).length, md = pjMed(c.map(function (r) { return bat ? r[16] : r[14]; }));
+    var c = pjComps(x, lv), bat = x.kind === "bat";
+    var regs = c.filter(function (r) { return bat ? r[19] : r[16]; }).length, md = trMed(c.map(function (r) { return bat ? r[17] : r[15]; }));
     var head = bat ? ["Player", "JUCO", "Went to", "Year", "JUCO OPS+", "JUCO BA/OBP/SLG", "4-yr OPS+", "4-yr BA", "4-yr OPS", "Regular"]
       : ["Player", "JUCO", "Went to", "Year", "JUCO IP", "JUCO K-BB%", "JUCO ERA", "4-yr ERA+", "4-yr ERA", "4-yr K-BB%", "Regular"];
     var body = c.map(function (r) {
-      var cells = bat ? [r[0], N[r[1]] || r[1], r[2], r[4], r[10], r3(r[7]) + "/" + r3(r[8]) + "/" + r3(r[9]), r[16], r3(r[14]), r3(r[15]), r[18] ? "Yes" : ""]
-        : [r[0], N[r[1]] || r[1], r[2], r[4], f1(r[5]), f1(r[7] - r[8]), f2(r[6]), r[14], f2(r[11]), f1(r[12] - r[13]), r[15] ? "Yes" : ""];
-      return h("tr", null, cells.map(function (v, i) { return h("td", { class: i < 3 ? "l" : (head[i] === "4-yr OPS+" || head[i] === "4-yr ERA+") ? "pjhi" : null }, String(v)); }));
+      var s = S[r[1]], jl = s ? link("w-" + s.id, s.short) : r[1], fl = d1Tag(r[2]);
+      var cells = bat ? [r[0], jl, fl, r[4], plusTag(r[11], "h"), r3(r[8]) + "/" + r3(r[9]) + "/" + r3(r[10]), plusTag(r[17], "h"), r3(r[15]), r3(r[16]), r[19] ? "Yes" : ""]
+        : [r[0], jl, fl, r[4], f1(r[6]), f1(r[8] - r[9]), f2(r[7]), plusTag(r[15], "p"), f2(r[12]), f1(r[13] - r[14]), r[16] ? "Yes" : ""];
+      return h("tr", null, cells.map(function (v, i) { return h("td", { class: i < 3 || i === cells.length - 1 ? "l" : null }, v); }));
     });
-    return h("section", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "10 most similar past transfers at " + lv), h("span", { class: "note" }, "Median four-year " + (bat ? "OPS+" : "ERA+") + ": " + Math.round(md) + " · " + regs + " of 10 became regulars")),
-      h("div", { class: "tablewrap" }, h("table", { class: "stats" }, h("thead", null, h("tr", null, head.map(function (t, i) { return h("th", { class: i < 3 ? "l" : null, scope: "col" }, t); }))), h("tbody", null, body))));
+    return h("section", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "His 10 closest comps at " + lv), h("span", { class: "note" }, "Past transfers to " + lv + " with the most similar JUCO lines. Median four-year " + (bat ? "OPS+" : "ERA+") + ": " + Math.round(md) + ". " + regs + " of 10 became regulars.")),
+      h("div", { class: "tablewrap" }, h("table", { class: "stats pjnm" }, h("thead", null, h("tr", null, head.map(function (t, i) { return h("th", { class: i < 3 || i === head.length - 1 ? "l" : null, scope: "col" }, t); }))), h("tbody", null, body))));
   }
-  function pjLevels(x0fn) {
-    return h("table", { class: "stats pjlv" }, h("thead", null, h("tr", null, ["Level", "Projected", "Middle half", "8 in 10", "Regular chance"].map(function (t, i) { return h("th", { class: i ? null : "l", scope: "col" }, t); }))),
-      h("tbody", null, PJL.map(function (lv) { var x = x0fn(lv); return h("tr", null, h("td", { class: "l" }, h("b", null, lv)), h("td", null, h("b", null, String(Math.round(x.mid)))), h("td", null, Math.round(x.R[1]) + "–" + Math.round(x.R[2])), h("td", null, Math.round(x.R[0]) + "–" + Math.round(x.R[3])), h("td", null, pjPct(x.reg))); })));
+  function pjLevels(fn) {
+    return h("div", { class: "tablewrap" }, h("table", { class: "stats pjlv" }, h("thead", null, h("tr", null, ["Level", "Projected", "Middle half", "8 in 10", "Regular role"].map(function (t, i) { return h("th", { class: i === 0 || i === 4 ? "l" : null, scope: "col" }, t); }))),
+      h("tbody", null, PJL.map(function (lv) { var x = fn(lv); return h("tr", null, h("td", { class: "l" }, h("b", null, lv), lv === "D3" ? h("small", { class: "unq", title: "Only about 60 hitters and 33 pitchers in the data went D3" }, " (thin data)") : null), h("td", null, h("b", null, String(Math.round(x.mid)))), h("td", null, Math.round(x.R[1]) + "–" + Math.round(x.R[2])), h("td", null, Math.round(x.R[0]) + "–" + Math.round(x.R[3])), h("td", { class: "l" }, pjChanceTag(x.reg))); }))));
+  }
+  function pjNcdf(z) { var t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; }
+  // Compare with a four-year player (from the outcomes data or typed in), at that player's level.
+  function pjCompare(fn, kind) {
+    var c = pjUI.cmp, bat = kind === "bat", out = h("div", { class: "pjcmpout" });
+    var pool = bat ? TRH : TRP, lab = function (r) { return r[0] + " — " + ((FOUR_BY_ID[r[2]] || {}).short || r[2]) + " (" + r[4] + ")"; };
+    var listId = "pjc-list-" + kind;
+    var dl = h("datalist", { id: listId }, pool.map(function (r) { return h("option", { value: lab(r) }); }));
+    function num(v) { var x = parseFloat(v); return isFinite(x) ? x : NaN; }
+    function paint() {
+      out.replaceChildren();
+      var row = null; pool.forEach(function (r) { if (lab(r) === c.pick) row = r; });
+      var lv = row ? row[3] : (c.lv || "NAIA"), x = fn(lv), o;
+      if (bat) {
+        if (row) o = { name: row[0], sub: ((FOUR_BY_ID[row[2]] || {}).short || row[2]) + ", first two seasons", plus: row[17], avg: row[15], ops: row[16], k: row[18] };
+        else { var a = num(c.avg), ob = num(c.obp), sl = num(c.slg); if ([a, ob, sl].some(isNaN)) { add(out, h("p", { class: "unq" }, "Pick a four-year player or type his AVG, OBP and SLG.")); return; }
+          var m = PJ.h[lv]; o = { name: c.name || "Four-year player", sub: "typed-in line at " + lv, plus: (ob + sl - m.ops[0]) / m.ops[1], avg: a, ops: ob + sl, k: num(c.k) }; }
+      } else {
+        if (row) o = { name: row[0], sub: ((FOUR_BY_ID[row[2]] || {}).short || row[2]) + ", first two seasons", plus: row[15], era: row[12], k: row[13], bb: row[14] };
+        else { var er = num(c.era), kp = num(c.kp), bp = num(c.bbp); if ([er, kp, bp].some(isNaN) || er <= 0) { add(out, h("p", { class: "unq" }, "Pick a four-year pitcher or type his ERA, K% and BB%.")); return; }
+          o = { name: c.name || "Four-year pitcher", sub: "typed-in line at " + lv, plus: 100 * PJ.p[lv].lgERA / er, era: er, k: kp, bb: bp }; }
+      }
+      function edge(d, dec, better) { if (isNaN(d)) return ""; var mag = dec ? Math.abs(d).toFixed(dec).replace(/^0/, "") : String(Math.round(Math.abs(d))); if (parseFloat(mag) === 0) return h("span", { class: "unq" }, "even"); var g = d * better; return h("span", { class: g > 0 ? "plus pl-good" : "plus pl-low" }, (d > 0 ? "+" : "−") + mag); }
+      var rows = bat ? [["OPS+ (100 = conference average)", Math.round(x.mid), Math.round(o.plus), edge(x.mid - o.plus, 0, 1)], ["Batting average", r3(x.pavg), r3(o.avg), edge(x.pavg - o.avg, 3, 1)], ["OPS", r3(x.ops), r3(o.ops), edge(x.ops - o.ops, 3, 1)], ["Strikeout rate", isNaN(x.pk) ? "—" : Math.round(x.pk) + "%", isNaN(o.k) ? "—" : Math.round(o.k) + "%", edge(x.pk - o.k, 0, -1)]]
+        : [["ERA+ (100 = conference average)", Math.round(x.mid), Math.round(o.plus), edge(x.mid - o.plus, 0, 1)], ["ERA", f2(x.pera), f2(o.era), edge(x.pera - o.era, 2, -1)], ["Strikeout rate", Math.round(x.pk) + "%", Math.round(o.k) + "%", edge(x.pk - o.k, 0, 1)], ["Walk rate", Math.round(x.pbb) + "%", Math.round(o.bb) + "%", edge(x.pbb - o.bb, 0, -1)]];
+      // Chance of out-doing him, from the spread of past misses (normal approximation of the 10th-90th percentile band).
+      var p;
+      if (bat) { var sd = (PJ.h[lv].eq[3] - PJ.h[lv].eq[0]) / 2.563; p = 1 - pjNcdf((o.plus - x.mid) / sd); }
+      else { var sdl = (PJ.p[lv].eq[3] - PJ.p[lv].eq[0]) / 2.563; p = pjNcdf((Math.log(10000 / o.plus) - x.lm) / sdl); }
+      var d = x.mid - o.plus;
+      add(out, [h("div", { class: "tablewrap" }, h("table", { class: "stats pjnm" }, h("thead", null, h("tr", null, h("th", { class: "l" }, "At " + lv), h("th", null, "JUCO player (projected)"), h("th", null, o.name + " (" + o.sub + ")"), h("th", null, "Edge"))),
+        h("tbody", null, rows.map(function (r) { return h("tr", null, h("td", { class: "l" }, r[0]), h("td", null, h("b", null, String(r[1]))), h("td", null, String(r[2])), h("td", null, r[3])); })))),
+        h("p", { class: "pjsay" }, "He projects " + (Math.abs(d) < 5 ? "about even with " : Math.round(Math.abs(d)) + " " + (bat ? "OPS+" : "ERA+") + " points " + (d > 0 ? "ahead of " : "behind ")) + o.name + ". Going by how far past transfers landed from their projections, his odds of " + (bat ? "out-hitting him" : "preventing runs better") + " are " + pjIn10(p) + "."),
+        h("p", { class: "unq" }, "The JUCO side is a projection with a wide range; the four-year side is a real line. Both are measured against the " + lv + " conference average.")]);
+    }
+    var pick = h("input", { list: listId, placeholder: "Search a four-year player", value: c.pick });
+    pick.addEventListener("change", function () { c.pick = pick.value; paint(); });
+    pick.addEventListener("input", function () { if (!pick.value) { c.pick = ""; paint(); } });
+    function fld(key, label) { var i = h("input", { inputmode: "decimal", value: c[key] }); i.addEventListener("input", function () { c[key] = i.value; c.pick = ""; pick.value = ""; paint(); }); return h("label", { class: "pjf" }, h("span", null, label), i); }
+    var lvSel = h("select", null, PJL.map(function (L) { return h("option", { value: L, selected: (c.lv || "NAIA") === L }, L); }));
+    lvSel.addEventListener("change", function () { c.lv = lvSel.value; c.pick = ""; pick.value = ""; paint(); });
+    var nm = h("input", { value: c.name, placeholder: "Name" }); nm.addEventListener("input", function () { c.name = nm.value; paint(); });
+    paint();
+    return h("details", { class: "placedet pjcmp", open: c.open ? true : null, ontoggle: function (e) { c.open = e.target.open; } }, h("summary", null, h("strong", null, "Compare with a four-year player"), " ", h("span", { class: "unq" }, "for example one of your own players, on the same scale")),
+      h("div", { class: "pjman" }, h("div", null, dl, h("label", { class: "pjf" }, h("span", null, "Four-year player from Transfer outcomes"), pick), h("p", { class: "unq" }, "Or type a four-year line:"),
+        h("div", { class: "pjfields" }, h("label", { class: "pjf" }, h("span", null, "Name"), nm), h("label", { class: "pjf" }, h("span", null, "Level"), lvSel),
+          bat ? [fld("avg", "AVG"), fld("obp", "OBP"), fld("slg", "SLG"), fld("k", "K%")] : [fld("era", "ERA"), fld("kp", "K%"), fld("bbp", "BB%")])), out));
   }
   // Compact box for the player page.
   function pjPlayerBox(p) {
     if (!PJ) return null;
     var b = B[p.id], r = PI[p.id], parts = [];
-    if (b && qualB(b)) parts.push(["Hitting (projected four-year OPS+)", function (lv) { return pjBat(b, lv); }]);
-    if (r && qualP(r)) parts.push(["Pitching (projected four-year ERA+)", function (lv) { return pjPit(r, lv); }]);
+    if (b && qualB(b)) parts.push(["Hitting: projected four-year OPS+", function (lv) { return pjBat(b, lv); }]);
+    if (r && qualP(r)) parts.push(["Pitching: projected four-year ERA+", function (lv) { return pjPit(r, lv); }]);
     if (!parts.length) return null;
-    return h("section", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "Projection at the next level"), h("span", { class: "note" }, "From his 2025-26 line and 2,004 past JUCO transfers. 100 = conference average."), link("proj-" + p.id, "Range and comps →")),
+    return h("section", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "Projection at the next level"), h("span", { class: "note" }, "From his 2025-26 line and " + (PJ_COMP_H.length + PJ_COMP_P.length).toLocaleString() + " past JUCO transfers. 100 = conference average."), link("proj-" + p.id, "Range, comps and math →")),
       h("div", { class: "grid2", style: "margin-top:8px" }, parts.map(function (x) { return h("div", null, h("h3", { class: "pjh3" }, x[0]), pjLevels(x[1])); })));
   }
-  function pjMethod() {
-    return h("details", { class: "placedet" }, h("summary", null, h("strong", null, "How the projection works")),
-      h("ol", { class: "pjhow" },
-        h("li", null, h("b", null, "Put his line on one scale. "), "OPS+ comes from his OBP and SLG against his league's typical averages (MCCAA .401 OBP / .421 SLG, OCCAC .391 / .461, Region 4 .401 / .436, Region 24 .395 / .461). For pitchers, ERA+ uses each league's typical ERA, and K% and BB% use batters faced, estimated as outs + H + BB + HBP."),
-        h("li", null, h("b", null, "Pull it toward average by what has carried over at that level. "), "This comes from 741 hitters and 515 pitchers who left these JUCOs for four-year programs in the five states, 2017-2026. At NAIA, each 10 points of JUCO OPS+ has been worth about 4 points at the four-year level; at D1, about 2.5. Pitchers are projected from K-BB% alone, since it beat ERA in testing."),
-        h("li", null, h("b", null, "Show the range from real misses. "), "The ranges show how far past transfers landed from their projections. They're wide on purpose: about ±40 OPS+ points covers 8 in 10 hitters."),
-        h("li", null, h("b", null, "Comps. "), "These are the 10 past transfers to the same level with the closest lines. Seeing what they actually did is the human check on the number."),
-        h("li", null, h("b", null, "Limits. "), "It's built on whole JUCO careers, and these are freshman seasons, so treat short lines loosely. Tested on players it hadn't seen, it lined up with real four-year results at about .33 for NAIA hitters, .36 for D2 and .23 for D1. For pitchers it was about .30 at NAIA, .20 at D2 and near zero at D1. It can't see tools, velocity, makeup, injuries or roster fit, so use it to pick who's worth a closer look.")));
+  function pjKey() {
+    return h("dl", { class: "pjkey" },
+      [["Proj OPS+ / ERA+", "His most likely four-year line, compared with the conference. 100 is average; 115 is 15% better."],
+       ["Middle half", "Half of past transfers with lines like his landed in this range."],
+       ["Regular role", "How often players like him earned 60%+ of a lineup spot's at-bats or 8%+ of team innings: very likely, likely, toss-up, unlikely or long shot."],
+       ["JUCO OPS+", "His 2025-26 OPS compared with his league's typical OPS. 100 is average."],
+       ["K-BB%", "Strikeout rate minus walk rate: the best single pitching number for the next level."]].map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, x[1])); }));
   }
   function pjManual() {
     var m = pjUI.man, out = h("div", { class: "pjout" });
     function num(v) { var x = parseFloat(v); return isFinite(x) ? x : NaN; }
+    function cur(lv) { return m.kind === "bat" ? pjH(m.lg, lv, { pa: num(m.pa), avg: num(m.avg), obp: num(m.obp), slg: num(m.slg), k: num(m.k), bb: num(m.bb) }) : pjP(m.lg, lv, { ip: num(m.ip), era: num(m.era), k: num(m.kp), bb: num(m.bbp) }); }
+    function bad() { return m.kind === "bat" ? [m.avg, m.obp, m.slg].some(function (v) { return isNaN(num(v)); }) : (isNaN(num(m.kp)) || isNaN(num(m.bbp))); }
     function paint() {
       out.replaceChildren();
-      var x;
-      if (m.kind === "bat") { if ([m.avg, m.obp, m.slg].some(function (v) { return isNaN(num(v)); })) { add(out, h("p", { class: "unq" }, "Enter at least AVG, OBP and SLG.")); return; }
-        x = pjH(m.lg, pjUI.lv, { pa: num(m.pa), avg: num(m.avg), obp: num(m.obp), slg: num(m.slg), k: num(m.k), bb: num(m.bb) }); }
-      else { if (isNaN(num(m.kp)) || isNaN(num(m.bbp))) { add(out, h("p", { class: "unq" }, "Enter at least K% and BB%.")); return; }
-        x = pjP(m.lg, pjUI.lv, { ip: num(m.ip), era: num(m.era), k: num(m.kp), bb: num(m.bbp) }); }
-      add(out, pjBlock(x, pjUI.lv, null));
+      if (bad()) { add(out, h("p", { class: "unq" }, m.kind === "bat" ? "Enter at least AVG, OBP and SLG." : "Enter at least K% and BB%.")); return; }
+      var x = cur(pjUI.lv); add(out, [pjBlock(x, pjUI.lv), pjMath(x, pjUI.lv)]);
     }
-    function fld(key, label) {
-      var i = h("input", { id: "pjm-" + key, inputmode: "decimal", value: m[key] });
-      i.addEventListener("input", function () { m[key] = i.value; paint(); });
-      return h("label", { class: "pjf" }, h("span", null, label), i);
-    }
+    function fld(key, label) { var i = h("input", { id: "pjm-" + key, inputmode: "decimal", value: m[key] }); i.addEventListener("input", function () { m[key] = i.value; paint(); }); return h("label", { class: "pjf" }, h("span", null, label), i); }
     var lg = h("select", { id: "pjm-lg" }, Object.keys(PJ_LG).map(function (k) { return h("option", { value: k, selected: m.lg === k }, PJ_LG[k]); }));
     lg.addEventListener("change", function () { m.lg = lg.value; paint(); });
     var fields = m.kind === "bat" ? [fld("pa", "PA"), fld("avg", "AVG"), fld("obp", "OBP"), fld("slg", "SLG"), fld("k", "K%"), fld("bb", "BB%")] : [fld("ip", "IP"), fld("era", "ERA"), fld("kp", "K%"), fld("bbp", "BB%")];
     paint();
-    return h("details", { class: "placedet", open: pjUI.manOpen ? true : null, ontoggle: function (e) { pjUI.manOpen = e.target.open; } }, h("summary", null, h("strong", null, "Project a player who isn't on the site"), " ", h("span", { class: "unq" }, "Type in any JUCO line (an older player, a sophomore, or another region)")),
+    return h("details", { class: "placedet", open: pjUI.manOpen ? true : null, ontoggle: function (e) { pjUI.manOpen = e.target.open; } }, h("summary", null, h("strong", null, "Project a player who isn't on the site"), " ", h("span", { class: "unq" }, "Type in any JUCO line: a sophomore's career, an older player, or another region")),
       h("div", { class: "pjman" }, h("div", null,
         h("div", { class: "chips" }, [["bat", "Hitter"], ["pit", "Pitcher"]].map(function (o) { return h("button", { class: "chip", type: "button", "aria-pressed": m.kind === o[0] ? "true" : "false", onclick: function () { m.kind = o[0]; pjUI.manOpen = true; render(); } }, o[1]); })),
-        h("label", { class: "pjf wide" }, h("span", null, "JUCO league"), lg), h("div", { class: "pjfields" }, fields),
-        h("p", { class: "unq" }, "A sample line is filled in. Use his whole JUCO career if you can. Level: " + pjUI.lv + " (change it above).")), out));
+        h("label", { class: "pjf" }, h("span", null, "JUCO league"), lg), h("div", { class: "pjfields" }, fields),
+        h("p", { class: "unq" }, "Sample line filled in. Use his whole JUCO career if you can. Level: " + pjUI.lv + " (change it above).")), out),
+      pjCompare(function (lv) { return bad() ? cur(lv) : cur(lv); }, m.kind));
   }
   function pageProj(id) {
     setNav("proj"); document.title = "Projector | " + SITE;
@@ -1215,15 +1401,15 @@
       bat ? { k: "_n", l: "PA", t: "2025-26 plate appearances", v: function (r) { return r.row.PA; } } : { k: "_n", l: "IP", t: "2025-26 innings", v: function (r) { return r.row.outs / 3; }, cell: function (r) { return r.row.IP; } },
       bat ? { k: "_line", l: "BA/OBP/SLG", t: "2025-26 slash line", nosort: true, v: function (r) { return r3(r.row.BA) + "/" + r3(r.row.OBP) + "/" + r3(r.row.SLG); } }
         : { k: "_era", l: "ERA", t: "2025-26 ERA", v: function (r) { return r.row.ERA; }, cell: function (r) { return f2(r.row.ERA); }, asc: true },
-      bat ? { k: "_jo", l: "JUCO OPS+", t: "His OPS against his league's typical average (100 = average)", v: function (r) { return Math.round(r.x.opsp); } }
-        : { k: "_kbb", l: "K-BB%", t: "Strikeouts minus walks per batter faced, 2025-26", v: function (r) { return Math.round(r.x.kbb * 10) / 10; }, cell: function (r) { return f1(r.x.kbb); } },
-      { k: "_pm", l: "Proj " + (bat ? "OPS+" : "ERA+"), t: "Projected four-year " + (bat ? "OPS+" : "ERA+") + " at " + lv + " (100 = conference average)", v: function (r) { return Math.round(r.x.mid); }, cell: function (r) { return h("b", null, String(Math.round(r.x.mid))); } },
-      { k: "_rng", l: "Middle half", t: "Where the middle half of similar past transfers landed", v: function (r) { return Math.round(r.x.R[1]) + "–" + Math.round(r.x.R[2]); }, sortv: function (r) { return r.x.R[1]; } },
+      bat ? { k: "_jo", l: "JUCO OPS+", t: "His 2025-26 OPS compared with his league's typical OPS (100 = average)", v: function (r) { return Math.round(r.x.opsp); } }
+        : { k: "_kbb", l: "K-BB%", t: "Strikeout rate minus walk rate, 2025-26", v: function (r) { return Math.round(r.x.kbb * 10) / 10; }, cell: function (r) { return f1(r.x.kbb); } },
+      { k: "_pm", l: "Proj " + (bat ? "OPS+" : "ERA+"), t: "Most likely four-year " + (bat ? "OPS+" : "ERA+") + " at " + lv + " (100 = conference average)", v: function (r) { return Math.round(r.x.mid); }, cell: function (r) { return plusTag(r.x.mid, bat ? "h" : "p"); } },
+      { k: "_rng", l: "Middle half", t: "Half of past transfers with lines like his landed in this range", v: function (r) { return Math.round(r.x.R[1]) + "–" + Math.round(r.x.R[2]); }, sortv: function (r) { return r.x.R[1]; } },
       bat ? { k: "_pavg", l: "Proj BA", t: "Projected four-year batting average", v: function (r) { return Math.round(r.x.pavg * 1000) / 1000; }, cell: function (r) { return r3(r.x.pavg); } }
         : { k: "_pera", l: "Proj ERA", t: "Projected four-year ERA", v: function (r) { return Math.round(r.x.pera * 100) / 100; }, cell: function (r) { return f2(r.x.pera); }, asc: true },
-      { k: "_reg", l: "Regular %", t: "Chance he becomes a regular (60%+ of a lineup spot's at-bats, or 8%+ of team innings, in his first two seasons)", v: function (r) { return Math.round(r.x.reg * 100); }, cell: function (r) { return r.x.reg * 100 >= 0 ? Math.round(r.x.reg * 100) + "%" : ""; } },
+      { k: "_reg", l: "Regular role", t: "How often players like him became regulars (60%+ of a lineup spot's at-bats, or 8%+ of team innings, in his first two seasons)", cls: "l", v: function (r) { return pjChance(r.x.reg); }, sortv: function (r) { return r.x.reg; }, cell: function (r) { return pjChanceTag(r.x.reg); } },
       C.commit,
-      { k: "_go", l: "", t: "Range and comps", nosort: true, v: function () { return ""; }, cell: function (r) { return link("proj-" + r.p.id, "Range →"); } }];
+      { k: "_go", l: "", t: "Range, comps and the math", nosort: true, cls: "l", v: function () { return ""; }, cell: function (r) { return link("proj-" + r.p.id, "Details →"); } }];
     var stateSel = h("select", { id: "pj-state", onchange: function (e) { pjUI.state = e.target.value; render(); } }, [["all", "All states"]].concat(STATES.map(function (s) { return [s, s]; })).map(function (o) { return h("option", { value: o[0], selected: pjUI.state === o[0] }, o[1]); }));
     var search = h("input", { type: "search", class: "q", placeholder: "Search players or schools", value: pjUI.q });
     search.addEventListener("input", function () { pjUI.q = search.value; var pos = search.selectionStart; render(); var el = document.querySelector(".pagehead input.q"); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
@@ -1231,28 +1417,141 @@
     var shortBox = h("input", { type: "checkbox", id: "pj-short", checked: pjUI.short ? true : null, onchange: function (e) { pjUI.short = e.target.checked; render(); } });
     var out = [crumbs([["Home", "home"], ["Projector"]]),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Projector"),
-        h("p", { class: "lede" }, "What each freshman's 2025-26 line would look like at the next level, based on how 2,004 JUCO transfers from these five states did (2017-2026). OPS+ and ERA+ are measured against the conference: 100 is average and higher is better. These are ranges, not promises."),
+        h("p", { class: "lede" }, "What each freshman's 2025-26 line would most likely turn into at the next level, based on how " + (PJ_COMP_H.length + PJ_COMP_P.length).toLocaleString() + " JUCO transfers from these five states actually did (2017-2026). These are ranges, not promises. ", link("research", "How it was built and how well it works →")),
+        pjKey(),
         h("div", { class: "filters" }, h("strong", null, "Recruiting to:"), h("div", { class: "chips", style: "margin:0" }, PJL.map(function (L) { return h("button", { class: "chip", type: "button", "aria-pressed": lv === L ? "true" : "false", onclick: function () { pjUI.lv = L; render(); } }, L); })),
-          h("div", { class: "chips", style: "margin:0" }, [["bat", "Hitters"], ["pit", "Pitchers"]].map(function (o) { return h("button", { class: "chip", type: "button", "aria-pressed": pjUI.role === o[0] ? "true" : "false", onclick: function () { pjUI.role = o[0]; render(); } }, o[1]); }))),
+          h("div", { class: "chips", style: "margin:0" }, [["bat", "Hitters"], ["pit", "Pitchers"]].map(function (o) { return h("button", { class: "chip", type: "button", "aria-pressed": pjUI.role === o[0] ? "true" : "false", onclick: function () { pjUI.role = o[0]; render(); } }, o[1]); })),
+          lv === "D3" ? h("span", { class: "unq" }, "Thin data at D3: about 60 hitters and 33 pitchers.") : null),
         h("div", { class: "filters" }, search, h("label", { for: "pj-state" }, "State "), stateSel, h("label", { class: "pjchk" }, unc, " Uncommitted only"), h("label", { class: "pjchk" }, shortBox, " Include short samples (under " + (bat ? "60 PA" : "15 IP") + ")")))) ];
     var p = id ? P[id] : null;
     if (id && !p) return notFound();
     if (p) {
       var s = S[p.sid], b = B[p.id], r = PI[p.id], cards = [];
-      if (b && qualB(b)) cards.push(pjBat(b, lv));
-      if (r && qualP(r)) cards.push(pjPit(r, lv));
+      if (b && qualB(b)) cards.push([pjBat(b, lv), function (L) { return pjBat(b, L); }]);
+      if (r && qualP(r)) cards.push([pjPit(r, lv), function (L) { return pjPit(r, L); }]);
       out.push(h("section", { class: "section pjdetail" }, h("div", { class: "sechead" }, h("h2", null, p.name), h("span", { class: "note" }, s.name + " · " + s.div + " · " + (p.pos && p.pos !== "NA" ? p.pos + " · " : "") + "2025-26"), link("p-" + p.id, "Player page"), link("proj", "Close")),
-        cards.length ? h("div", { class: "grid2", style: "margin-top:10px" }, cards.map(function (x) {
-          var line = x.kind === "bat" ? b.PA + " PA · " + r3(b.BA) + "/" + r3(b.OBP) + "/" + r3(b.SLG) + " · " + f1(x.k) + "% K · " + f1(x.bb) + "% BB" : r.IP + " IP · " + f2(r.ERA) + " ERA · " + f1(x.k) + "% K · " + f1(x.bb) + "% BB";
-          return h("div", null, h("p", { class: "unq", style: "margin:0 0 4px" }, (x.kind === "bat" ? "Hitting: " : "Pitching: ") + line), pjBlock(x, lv, null), h("div", { style: "margin-top:10px" }, pjLevels(function (L) { return x.kind === "bat" ? pjBat(b, L) : pjPit(r, L); })));
+        cards.length ? h("div", { class: "grid2", style: "margin-top:10px" }, cards.map(function (c) {
+          var x = c[0], line = x.kind === "bat" ? b.PA + " PA · " + r3(b.BA) + "/" + r3(b.OBP) + "/" + r3(b.SLG) + " · " + f1(x.k) + "% K · " + f1(x.bb) + "% BB" : r.IP + " IP · " + f2(r.ERA) + " ERA · " + f1(x.k) + "% K · " + f1(x.bb) + "% BB";
+          return h("div", null, h("p", { class: "unq", style: "margin:0 0 4px" }, (x.kind === "bat" ? "Hitting: " : "Pitching: ") + line), pjBlock(x, lv), pjMath(x, lv), h("div", { style: "margin-top:10px" }, pjLevels(c[1])), pjCompare(c[1], x.kind));
         })) : h("p", { class: "unq" }, "Not enough at-bats or innings to project (needs 25 AB or 10 IP).")));
-      cards.forEach(function (x) { out.push(pjCompTable(x, lv)); });
+      cards.forEach(function (c) { out.push(pjCompTable(c[0], lv)); });
     }
     out.push(pjManual());
-    out.push(rows.length ? table({ id: "proj-" + pjUI.role, title: rows.length + (bat ? " hitters" : " pitchers") + " projected at " + lv, note: (pjUI.short ? "Freshmen with " + (bat ? "25+ AB" : "10+ IP") + "; lines under " + (bat ? "60 PA" : "15 IP") + " swing a lot" : "Freshmen with " + (bat ? "60+ PA" : "15+ IP") + ", the study's minimum") + ". Click Range for his range and comps.", cols: cols, rows: rows, sort: { k: "_pm", dir: -1 }, file: "projections-" + (bat ? "hitters" : "pitchers") + "-" + lv.toLowerCase() })
+    out.push(rows.length ? table({ id: "proj-" + pjUI.role, title: rows.length + (bat ? " hitters" : " pitchers") + " projected at " + lv, note: (pjUI.short ? "Freshmen with " + (bat ? "25+ AB" : "10+ IP") + "; lines under " + (bat ? "60 PA" : "15 IP") + " swing a lot" : "Freshmen with " + (bat ? "60+ PA" : "15+ IP") + ", the study's minimum") + ". Hover a column for its meaning; Details shows the range, comps and math.", cols: cols, rows: rows, sort: { k: "_pm", dir: -1 }, file: "projections-" + (bat ? "hitters" : "pitchers") + "-" + lv.toLowerCase() })
       : h("p", { class: "unq" }, "No players match."));
-    out.push(pjMethod());
     return out;
+  }
+
+  // ---------- research: what JUCO stats tell you about the next level ----------
+  // Everything here is computed from translation.js (TR.research holds the summary numbers built with the data).
+  function rsLabel(r) { r = Math.abs(r) < 1e-9 ? 0 : r; return r < 0.1 ? "None" : r < 0.2 ? "Weak" : r < 0.3 ? "Some" : r < 0.4 ? "Useful" : "Strong"; }
+  function rsSig(r) { var l = rsLabel(r); return h("span", { class: "sg sg-" + l.toLowerCase(), title: "Rank correlation " + r.toFixed(2) + " (0 = no link, 1 = perfect)" }, l, h("small", null, " " + r.toFixed(2).replace(/^(-?)0\./, "$1."))); }
+  function rsTable(head, rows, cls) {
+    return h("div", { class: "tablewrap" }, h("table", { class: "stats " + (cls || "") }, h("thead", null, h("tr", null, head.map(function (t, i) { return h("th", { class: i ? null : "l", scope: "col" }, t); }))),
+      h("tbody", null, rows.map(function (r) { return h("tr", null, r.map(function (c, i) { return h("td", { class: i ? null : "l" }, c); })); }))));
+  }
+  function rsSec(id, title, kids) { return h("section", { class: "section rsec", id: "rs-" + id }, h("div", { class: "sechead" }, h("h2", null, title)), h("div", { class: "rbody" }, kids)); }
+  function rsFind(rows, name) { var f = null; rows.forEach(function (r) { if (r[0] === name && !r[5]) f = r; }); return f; }
+  function rsExampleHitter() {
+    var r = rsFind(TRH, "Jeremy VanOosterum"); if (!r) return null;
+    var s = S[r[1]], f = FOUR_BY_ID[r[2]], lg = s ? pjLg(s) : "MCCAA", e = PJ.lgH[lg], lv = r[3], m = PJ.h[lv];
+    var x = pjH(lg, lv, { pa: r[7], avg: r[8], obp: r[9], slg: r[10], k: r[12], bb: r[13] });
+    var inMid = r[17] >= x.R[1] && r[17] <= x.R[2], in80 = r[17] >= x.R[0] && r[17] <= x.R[3];
+    var steps = [
+      ["1. His JUCO line", (s ? s.name : r[1]) + " (" + PJ_LG[lg] + "), whole JUCO career: " + r[7] + " PA, " + r3(r[8]) + " / " + r3(r[9]) + " / " + r3(r[10]) + ", " + r[12] + "% strikeouts, " + r[13] + "% walks."],
+      ["2. Compare him with his league", "A typical MCCAA hitter gets on base at " + r3(e[0]) + " and slugs " + r3(e[1]) + ". OPS+ = 100 × (" + r3(r[9]) + " ÷ " + r3(e[0]) + " + " + r3(r[10]) + " ÷ " + r3(e[1]) + " − 1) = " + Math.round(x.opsp) + ". His OPS was about " + Math.round(x.opsp - 100) + "% better than his league's."],
+      ["3. Adjust for sample size", x.A.f < 0.995 ? "He had " + r[7] + " PA; a typical player in the study had " + PJ_ADJ.h.ref + ". A shorter line is less certain, so his OPS+ is pulled " + Math.round((1 - x.A.f) * 100) + "% of the way back toward 100: " + Math.round(x.A.adj) + ". (Lines past " + PJ_ADJ.h.soft + ", higher than 9 in 10 transfers, would also count half above " + PJ_ADJ.h.soft + ".)" : "Not needed: he had a full sample."],
+      ["4. Carry it to " + lv, "From " + m.n + " past JUCO hitters who went NAIA, the fit is: four-year OPS+ = " + f1(m.a) + " + " + m.b.toFixed(2) + " × JUCO OPS+. So " + f1(m.a) + " + " + m.b.toFixed(2) + " × " + Math.round(x.A.use) + " = " + Math.round(x.mid0) + ". In words: each 10 points of JUCO OPS+ has been worth about 4 points at NAIA, because everyone gets pulled back toward average at a new level."],
+      ["5. Pull back the very top", x.mid0 > PJ.top[0] ? "Projections above " + PJ.top[0] + " ran about 10–15 points high when tested, so the part above " + PJ.top[0] + " is cut in half: " + PJ.top[0] + " + ½ × " + Math.round(x.mid0 - PJ.top[0]) + " = " + Math.round(x.mid) + "." : "Not needed: his projection is under " + PJ.top[0] + "."],
+      ["6. Add the range", "Past NAIA transfers landed within −" + Math.abs(Math.round(m.eq[1])) + " to +" + Math.round(m.eq[2]) + " of their projection half the time, and within −" + Math.abs(Math.round(m.eq[0])) + " to +" + Math.round(m.eq[3]) + " 8 times in 10. So: most likely " + Math.round(x.mid) + ", middle half " + Math.round(x.R[1]) + "–" + Math.round(x.R[2]) + ", 8 in 10 between " + Math.round(x.R[0]) + " and " + Math.round(x.R[3]) + "."],
+      ["7. Chance of a regular role", "Hitters with a JUCO OPS+ like his became NAIA regulars " + pjIn10(x.reg) + " times (" + pjChance(x.reg).toLowerCase() + ")."],
+      ["8. What actually happened", "At " + (f ? f.name : r[2]) + " (" + r[4] + "), his first two seasons: " + r[14] + " PA, " + r3(r[15]) + " average, " + r3(r[16]) + " OPS, " + r[17] + " OPS+" + (r[19] ? ", and he was a regular." : ".") + " That's " + (inMid ? "inside the middle-half range." : in80 ? "inside the 8-in-10 range, though outside the middle half." : "outside the range, one of the misses.")]];
+    return h("div", { class: "rsex" }, h("h3", null, "Hitter: Jeremy VanOosterum, Glen Oaks CC to Cleary"), h("ol", { class: "rsteps" }, steps.map(function (t) { return h("li", null, h("b", null, t[0]), h("span", null, t[1])); })));
+  }
+  function rsExamplePitcher() {
+    var r = rsFind(TRP, "Jacob Savina"); if (!r) return null;
+    var s = S[r[1]], f = FOUR_BY_ID[r[2]], lg = s ? pjLg(s) : "OCCAC", lv = r[3], m = PJ.p[lv];
+    var x = pjP(lg, lv, { ip: r[6], era: r[7], k: r[8], bb: r[9] });
+    var em = Math.round(10000 / x.mid), in80 = r[15] >= x.R[0] && r[15] <= x.R[3], inMid = r[15] >= x.R[1] && r[15] <= x.R[2];
+    var steps = [
+      ["1. His JUCO line", (s ? s.name : r[1]) + " (" + PJ_LG[lg] + "): " + f1(r[6]) + " IP, " + f2(r[7]) + " ERA, " + r[8] + "% strikeouts, " + r[9] + "% walks. That ERA is an ERA+ of " + r[10] + " (" + (r[10] >= 100 ? Math.round(r[10] - 100) + "% better" : Math.round(100 - r[10]) + "% worse") + " than his league)."],
+      ["2. Use K-BB%, not ERA", r[8] + " − " + r[9] + " = " + f1(r[8] - r[9]) + " K-BB%. ERA bounces around with defense and luck; strikeouts and walks are the pitcher's own, so they carry over better."],
+      ["3. Carry it to " + lv, "From " + m.n + " past JUCO pitchers who went NAIA" + (x.A.f < 0.995 ? " (his K-BB% first pulled slightly toward " + PJ_ADJ.p.to + " for sample size, to " + f1(x.A.use) + ")" : "") + ": expected ERA− = e^(" + m.a.toFixed(2) + " − " + Math.abs(m.b).toFixed(4) + " × " + f1(x.A.use) + ") = " + em + " (lower is better), which is an ERA+ of 10000 ÷ " + em + " = " + Math.round(x.mid) + ", about a " + f2(x.pera) + " ERA in a typical NAIA conference."],
+      ["4. Add the range", "Pitching swings more than hitting: 8 in 10 past NAIA transfers landed between " + Math.round(x.R[0]) + " and " + Math.round(x.R[3]) + " ERA+ from a projection like this."],
+      ["5. What actually happened", "At " + (f ? f.name : r[2]) + " (" + r[4] + "): " + f1(r[11]) + " IP, " + f2(r[12]) + " ERA, " + r[15] + " ERA+" + (r[16] ? ", and he was a regular." : ".") + " That's " + (inMid ? "inside the middle-half range." : in80 ? "inside the 8-in-10 range." : "outside the range, one of the misses.")]];
+    return h("div", { class: "rsex" }, h("h3", null, "Pitcher: Jacob Savina, Clark State to Cleary"), h("ol", { class: "rsteps" }, steps.map(function (t) { return h("li", null, h("b", null, t[0]), h("span", null, t[1])); })));
+  }
+  function pageResearch() {
+    setNav("research"); document.title = "Research | " + SITE;
+    if (!TR) return [h("h1", null, "Research"), h("p", null, "The research data didn't load. Refresh the page.")];
+    var R = TR.research, LV4 = ["D1", "D2", "NAIA", "D3"], LV3 = ["D1", "D2", "NAIA"];
+    var nH = R.n.h, nP = R.n.p;
+    var toc = [["answer", "Short answer"], ["data", "The data"], ["example", "One player, step by step"], ["predicts", "What predicts"], ["levels", "What each level does"], ["works", "Does it work?"], ["time", "Playing time"], ["limits", "Limits"], ["sources", "Sources"]];
+    var bandRow = function (L) { var b = R.band[L], keys = ["<90", "90-109", "110-129", "130-149", "150+"]; return [h("b", null, L)].concat(keys.map(function (k) { return b[k] ? Math.round(b[k].reg * 100) + "%" + (b[k].n < 20 ? "*" : "") : "—"; })); };
+    var cal = R.calH, bt = R.btH;
+    return [crumbs([["Home", "home"], ["Research"]]),
+      h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "What JUCO Stats Tell You About the Next Level"),
+        h("p", { class: "lede" }, "A study of " + (nH + nP).toLocaleString() + " junior college players from Michigan, Ohio, Indiana, Illinois and Wisconsin who moved to four-year programs in those states, 2017-2026: what their JUCO numbers said, and what they actually did. It's the basis for the ", link("proj", "Projector"), " and the ", link("outcomes", "Transfer outcomes"), " table."),
+        h("p", { class: "rsstamp" }, "Built " + TR.updated + " · " + nH + " hitters and " + nP + " pitchers · Keegan Beckstrom, Cleary University baseball"),
+        h("nav", { class: "chips rstoc", "aria-label": "On this page" }, toc.map(function (t) { return h("a", { class: "chip", href: "#research", onclick: function (e) { e.preventDefault(); var el = document.getElementById("rs-" + t[0]); if (el) el.scrollIntoView({ behavior: "smooth" }); } }, t[1]); })))),
+      rsSec("answer", "The short answer", h("ul", { class: "rslist" },
+        h("li", null, h("b", null, "JUCO numbers carry over, but only partly. "), "Better JUCO hitters do become better four-year hitters, but everyone gets pulled back toward average at a new level. At NAIA, each 10 points of JUCO OPS+ has been worth about 4 points; at D1, about 2.5."),
+        h("li", null, h("b", null, "For hitters, power and batting average matter most. "), "Walk rate and strikeout rate tell you little about four-year production."),
+        h("li", null, h("b", null, "For pitchers, strikeouts minus walks beats ERA. "), "K-BB% is the best single JUCO pitching number; JUCO ERA is one of the weakest."),
+        h("li", null, h("b", null, "The numbers are most useful at NAIA and D2. "), "In testing, projections lined up with what happened two to three times better there than at D1."),
+        h("li", null, h("b", null, "It sorts groups; it can't call one player. "), "Projections land within 20 OPS+ points about half the time. Use them to decide who's worth a closer look, then let video and seeing him in person decide."))),
+      rsSec("data", "The data", [
+        h("p", null, "Every four-year roster from 2017 to 2027 for the D1, D2, D3 and NAIA programs in the five states was read for players whose previous school was one of these junior colleges (see ", link("where", "Where They Go"), "). Each player's JUCO and four-year season stats were then pulled from The Baseball Cube team pages and matched player by player."),
+        h("ul", { class: "rslist" },
+          h("li", null, h("b", null, "JUCO line: "), "his whole JUCO career, compared with his league that season (MCCAA, OCCAC, NJCAA Region 4 or Region 24)."),
+          h("li", null, h("b", null, "Four-year line: "), "his first two seasons combined, compared with his conference."),
+          h("li", null, h("b", null, "Who counts: "), "hitters with 60+ JUCO PA and 50+ four-year PA; pitchers with 15+ innings on both sides. Players who transferred but barely played can't be measured, so they're not in the stat comparisons (they are in the playing-time numbers below)."),
+          h("li", null, h("b", null, "Cleaning: "), R.n.dups + " duplicate entries were merged (the same player under a nickname, or listed under two JUCOs with the same four-year line). " + R.n.stop2 + " players' second four-year schools were set aside so no one is counted twice. " + R.n.matched.toLocaleString() + " of the players match a Where They Go roster entry by name; the rest were found by Baseball Cube player ID.")),
+        rsTable(["Level", "Hitters", "Pitchers"], LV4.map(function (L) { return [h("b", null, L), R.byLv[L].h, R.byLv[L].p]; }).concat([[h("b", null, "Total"), nH, nP]]))]),
+      rsSec("example", "One player, step by step", [h("p", null, "This is exactly what the Projector does, worked by hand on two former JUCO players who went to Cleary. Every projection on the site follows these steps, and any player's Details page has a Show the math button."), h("div", { class: "grid2" }, rsExampleHitter(), rsExamplePitcher())]),
+      rsSec("predicts", "Which JUCO numbers predict the four-year line", [
+        h("p", null, "How strongly each JUCO number lines up with the player's four-year OPS+ or ERA+. The small number is the rank correlation: 0 means no link, 1 would be perfect. In baseball, anything over about .3 is a useful signal."),
+        h("h3", { class: "pjh3" }, "Hitters (against four-year OPS+)"),
+        rsTable(["JUCO stat", "All levels", "D1", "D2", "NAIA"], [["OPS+ (overall production)", "ops"], ["Power (ISO)", "iso"], ["Batting average", "avg"], ["Walk rate", "bb"], ["Fewer strikeouts", "k"]].map(function (x) { return [x[0]].concat(["All"].concat(LV3).map(function (L) { return rsSig(R.hsig[L][x[1]]); })); }), "rsig"),
+        h("h3", { class: "pjh3" }, "Pitchers (against four-year ERA+)"),
+        rsTable(["JUCO stat", "All levels", "D1", "D2", "NAIA"], [["K-BB%", "kbb"], ["Strikeout rate", "k"], ["Fewer walks", "bb"], ["ERA+", "era"]].map(function (x) { return [x[0]].concat(["All"].concat(LV3).map(function (L) { return rsSig(R.psig[L][x[1]]); })); }), "rsig"),
+        h("p", { class: "unq" }, "D3 is left out of these tables: only " + R.byLv.D3.h + " hitters and " + R.byLv.D3.p + " pitchers went D3, too few to separate a real signal from noise.")]),
+      rsSec("levels", "What each level does to a JUCO line", [
+        h("p", null, "Medians for the players at each level. \"OPS kept\" is four-year OPS divided by JUCO OPS. D1 takes the biggest bite, especially out of strikeout rate; NAIA and D3 hitters keep almost all of it."),
+        rsTable(["Level", "Hitters", "JUCO OPS", "4-yr OPS", "OPS kept", "JUCO OPS+", "4-yr OPS+", "K% change"], LV4.map(function (L) { var k = R.keep[L]; return [h("b", null, L), k.n, r3(k.jops), r3(k.fops), Math.round(k.kept * 100) + "%", k.jopsp, k.fopsp, (k.dk > 0 ? "+" : "") + k.dk + " pts"]; })),
+        rsTable(["Level", "Pitchers", "ERA", "K%", "BB%"], LV4.map(function (L) { var k = R.pkeep[L]; return [h("b", null, L), k.n, f2(k.jera) + " → " + f2(k.fera), k.jk + " → " + k.fk, k.jbb + " → " + k.fbb]; })),
+        h("p", { class: "unq" }, "Who goes where matters: D1 takes the best JUCO hitters (median JUCO OPS+ " + R.keep.D1.jopsp + "), NAIA and D3 more average ones. After the move, the typical transfer is a slightly below-average hitter in his new conference at every level.")]),
+      rsSec("works", "Does it work?", [
+        h("p", null, "The honest test: build the projection using only players who transferred 2017-2021, then check it on the " + bt.test + " hitters who transferred 2022-2026, players it had never seen."),
+        h("h3", { class: "pjh3" }, "Projected vs. what happened (hitters, test years)"),
+        rsTable(["Projected OPS+", "Players", "Avg. projected", "Avg. actual", "Became regulars"], cal.map(function (c) { return [h("b", null, c.lab), c.n, c.pred, c.act, Math.round(c.reg * 100) + "%"]; })),
+        h("p", null, "Through the middle of the range, projected and actual line up within a few points. At the very top (120+), actual results ran about " + (cal[cal.length - 1].pred - cal[cal.length - 1].act) + " points lower than projected, so the Projector now pulls the top back (step 5 in the example). It also pulls short samples toward average and counts extreme lines past the 90th percentile at half; tested the same way, those steps kept accuracy the same while stopping tiny samples and outliers from crowding the top of the list."),
+        h("h3", { class: "pjh3" }, "Sorting players into groups"),
+        rsTable(["Projection group", "Players", "Median actual OPS+", "Became regulars"], ["Bottom quarter", "Second quarter", "Third quarter", "Top quarter"].map(function (t, i) { var q = bt.quart[i]; return [h("b", null, t), q.n, q.act, Math.round(q.reg * 100) + "%"]; })),
+        h("p", null, "The top quarter of projected hitters out-hit the bottom quarter by a median of " + (bt.quart[3].act - bt.quart[0].act) + " OPS+ points. How well it sorted by level (rank correlation): ", LV3.map(function (L, i) { return [i ? ", " : "", L + " ", rsSig(R.btHlv[L])]; }), ". Pitchers were harder: ", LV3.map(function (L, i) { return [i ? ", " : "", L + " ", rsSig(R.btPlv[L])]; }), "."),
+        h("h3", { class: "pjh3" }, "Biggest misses (test years)"),
+        h("div", { class: "grid2" },
+          h("div", null, h("p", { class: "unq" }, "Did much worse than projected"), rsTable(["Player", "Route", "Proj", "Actual"], R.bust.map(function (m) { return [m[0], ((S[m[1]] || {}).short || m[1]) + " → " + ((FOUR_BY_ID[m[2]] || {}).short || m[2]) + " (" + m[3] + ", " + m[4] + ")", m[6], plusTag(m[7], "h")]; }))),
+          h("div", null, h("p", { class: "unq" }, "Did much better than projected"), rsTable(["Player", "Route", "Proj", "Actual"], R.boom.map(function (m) { return [m[0], ((S[m[1]] || {}).short || m[1]) + " → " + ((FOUR_BY_ID[m[2]] || {}).short || m[2]) + " (" + m[3] + ", " + m[4] + ")", m[6], plusTag(m[7], "h")]; })))),
+        h("p", { class: "unq" }, "Misses like these are why every projection comes with a range and comps. Some are injuries, role changes or swing changes that no stat line can see.")]),
+      rsSec("time", "Playing time: who became a regular", [
+        h("p", null, "Share of JUCO hitters who became regulars (60%+ of a lineup spot's at-bats in either of their first two seasons), by JUCO OPS+. This counts every transfer with a JUCO line, including the ones who barely played, so it's the real chance of earning a job."),
+        rsTable(["Level", "Under 90", "90–109", "110–129", "130–149", "150+"], LV4.map(bandRow)),
+        h("p", { class: "unq" }, "* fewer than 20 players. Across all levels about " + Math.round(R.out.ALL.H.regular * 100) + "% of hitters and " + Math.round(R.out.ALL.P.regular * 100) + "% of pitchers (8%+ of team innings) became regulars, and about 6 in 10 stayed two seasons."),
+        h("h3", { class: "pjh3" }, "One hot year vs. a whole career"),
+        h("p", null, "For " + R.growth.gc.career.n + " hitters with two full JUCO seasons, the whole career predicted the four-year line best (", rsSig(R.growth.gc.career.r), "), then the second year alone (", rsSig(R.growth.gc.y2.r), "), then the first (", rsSig(R.growth.gc.y1.r), "). A big jump from year one to year two predicted slightly ", h("em", null, "worse"), " four-year numbers than a steady player with the same second year: part of a big jump is a hot season that doesn't repeat.")]),
+      rsSec("limits", "Limits", h("ul", { class: "rslist" },
+        h("li", null, "It only sees stat lines. Tools, velocity, makeup, injuries, coaching, role and roster fit all matter, and they explain most of what happens."),
+        h("li", null, "Freshman projections on this site use one season; the model was built on whole JUCO careers, so a single year is a noisier read."),
+        h("li", null, "League averages are typical values across 2017-2026, not each season's exact average, so a typed-in OPS+ can be off by a few points."),
+        h("li", null, "D3 has too few players to say much; D1 projections are weak for hitters and close to nothing for pitchers."),
+        h("li", null, "Only programs in the five states are included, and NAIA rosters often don't list a previous school, so NAIA counts run low."),
+        h("li", null, "The 2020 season was cut short, and 2026 transfers have only one four-year season so far."))),
+      rsSec("sources", "Sources", h("ul", { class: "rslist" },
+        h("li", null, "Rosters: each four-year program's official roster pages, 2017-2027 (Previous School field). See ", link("where", "Where They Go"), " for the gaps by school."),
+        h("li", null, "Stats: The Baseball Cube team and player pages for every JUCO and four-year program here (thebaseballcube.com), pulled November 29-30, 2026."),
+        h("li", null, "League and conference averages: built from every team's season totals on the same pages."),
+        h("li", null, "Every player in the study, with both lines, is in ", link("outcomes", "Transfer outcomes"), " so any number here can be checked.")))];
   }
 
   var nUI = { q: "", kind: "all" };
@@ -1307,10 +1606,17 @@
             h("li", null, "Ranks within a division, state or all five states sort that same score."))),
         h("section", { class: "infobox" }, h("h3", null, "Projector"),
           h("ul", null,
-            h("li", null, "Projects a freshman's 2025-26 line to the four-year level (NAIA, D1, D2 or D3), using 2,004 JUCO transfers from these five states, 2017-2026."),
+            h("li", null, "Projects a freshman's 2025-26 line to the four-year level (NAIA, D1, D2 or D3), using about 1,200 JUCO transfers from these five states, 2017-2026, who played on both sides."),
             h("li", null, "Hitters: four-year OPS+ from JUCO OPS+. Pitchers: four-year ERA+ from JUCO K-BB%. OPS+ and ERA+ are measured against the conference: 100 is average, and higher is better."),
             h("li", null, "Ranges come from how far past transfers actually landed from their projections. Comps are the 10 past transfers with the closest lines."),
-            h("li", null, link("proj", "Open the Projector"), "; ", h("em", null, "How the projection works"), " is at the bottom of that page."))),
+            h("li", null, "Each projection's Details page has a Show the math button. The full method, a worked example and the accuracy test are on the ", link("research", "Research"), " page."))),
+        h("section", { class: "infobox" }, h("h3", null, "Reading OPS+, ERA+ and K-BB%"),
+          h("ul", null,
+            h("li", null, h("b", null, "OPS+: "), "a hitter's OPS compared with his league or conference that season. 100 is average; 120 is 20% better; 85 is 15% worse. It puts hitters from high- and low-scoring leagues on the same scale."),
+            h("li", null, h("b", null, "ERA+: "), "league ERA divided by his ERA, times 100. 100 is average and higher is better, so 125 means his ERA was 20% lower than the league's."),
+            h("li", null, h("b", null, "K-BB%: "), "strikeouts minus walks, as a share of batters faced. The best single JUCO pitching number for what a pitcher does next."),
+            h("li", null, h("b", null, "Regular: "), "60%+ of a lineup spot's at-bats, or 8%+ of team innings, in either of a player's first two four-year seasons."),
+            h("li", null, h("b", null, "Colors: "), plusTag(118, "h"), " 110 and up, ", plusTag(100, "h"), " 90-109, ", plusTag(82, "h"), " under 90."))),
         h("section", { class: "infobox" }, h("h3", null, "Data notes"),
           h("ul", null,
             h("li", null, "Freshmen only (FR and redshirt FR), 2025-26 season."),
@@ -1379,6 +1685,8 @@
     if (hsh.indexOf("w-") === 0) return pageWhereOne(hsh.slice(2));
     if (hsh.indexOf("x-") === 0) return pageFourOne(hsh.slice(2));
     if (hsh === "proj") return pageProj(null);
+    if (hsh === "outcomes") return pageOutcomes();
+    if (hsh === "research") return pageResearch();
     if (hsh.indexOf("proj-") === 0) return pageProj(hsh.slice(5));
     if (hsh === "teams") return pageTeams();
     if (hsh === "leaders") return pageLeaders();

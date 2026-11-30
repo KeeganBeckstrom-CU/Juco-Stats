@@ -13,6 +13,8 @@
     if (hsh.indexOf("x-") === 0) return pageFourOne(hsh.slice(2));
     if (hsh === "proj") return pageProj(null);
     if (hsh === "outcomes") return pageOutcomes();
+    if (hsh === "past") return pagePast();
+    if (hsh.indexOf("pp-") === 0) return pagePastOne(hsh.slice(3));
     if (hsh === "research") return pageResearch();
     if (hsh.indexOf("proj-") === 0) return pageProj(hsh.slice(5));
     if (hsh === "teams") return pageTeams();
@@ -43,7 +45,8 @@
 
   // ---------- search ----------
   var idx = players.map(function (p) { return { t: p.name, s: S[p.sid].name + " · " + p.cls, href: "p-" + p.id, key: p.name.toLowerCase() }; })
-    .concat(schools.map(function (s) { return { t: s.name + " " + s.mascot, s: "Team · " + s.state, href: "t-" + s.id, key: (s.name + " " + s.mascot + " " + s.short).toLowerCase() }; }));
+    .concat(schools.map(function (s) { return { t: s.name + " " + s.mascot, s: "Team · " + s.state, href: "t-" + s.id, key: (s.name + " " + s.mascot + " " + s.short).toLowerCase() }; }))
+    .concat(PAST.map(function (e) { var js = S[e.j], fs = FOUR_BY_ID[e.f]; return { t: e.name, s: "Past · " + (js ? js.short : e.j) + " → " + (fs ? fs.short : e.f) + (e.yr ? " (" + e.yr + ")" : ""), href: "pp-" + e.key, key: e.name.toLowerCase() + " " + (fs ? fs.short.toLowerCase() : "") }; }));
   var q = document.getElementById("q"), box = document.getElementById("sugg"), cur = -1, hits = [];
   function showSugg() {
     var v = q.value.trim().toLowerCase();

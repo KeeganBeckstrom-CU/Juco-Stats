@@ -50,7 +50,7 @@
     var fc = function (o) { return d1Tag(o.r[2]); };
     var base = [
       { k: "_y", l: "Season", t: "First season at the four-year school", v: function (o) { return o.r[4]; } },
-      { k: "_nm", l: "Player", t: "Player", cls: "l", v: function (o) { return o.r[0]; }, cell: function (o) { return [o.r[0], o.r[5] ? h("small", { class: "unq", title: "His second four-year school; left out of the Research numbers and the Projector so he isn't counted twice" }, " (2nd stop)") : null]; }, asc: true },
+      { k: "_nm", l: "Player", t: "Player", cls: "l", v: function (o) { return o.r[0]; }, cell: function (o) { var e = PAST_BY[ppKey((o.k === "h" ? o.r[20] : o.r[17]) || o.r[0], o.r[1], o.r[2])]; return [e ? ppLink(e, o.r[0]) : o.r[0], o.r[5] ? h("small", { class: "unq", title: "His second four-year school; left out of the Research numbers and the Projector so he isn't counted twice" }, " (2nd stop)") : null]; }, asc: true },
       { k: "_j", l: "JUCO", t: "Junior college", cls: "l school", v: function (o) { return (S[o.r[1]] || {}).name || o.r[1]; }, cell: jc, asc: true },
       { k: "_f", l: "Went to", t: "Four-year school", cls: "l", v: function (o) { return (FOUR_BY_ID[o.r[2]] || {}).name || o.r[2]; }, cell: fc, asc: true },
       { k: "_lv", l: "Level", t: "D1, D2, D3 or NAIA", cls: "l", v: function (o) { return o.r[3]; }, asc: true }];
@@ -81,7 +81,7 @@
     var main = rows.filter(function (o) { return !o.r[5]; });
     var medJ = trMed(main.map(trJPlus)), medF = trMed(main.map(trPlus)), reg = main.length ? main.filter(trReg).length / main.length : NaN;
     return [crumbs([["Home", "home"], ["Where They Go", "where"], ["Transfer outcomes"]]),
-      tabs([["where", "Placements"], ["outcomes", "Transfer outcomes"]], "outcomes"),
+      tabs([["where", "Placements"], ["outcomes", "Transfer outcomes"], ["past", "Player lookup"]], "outcomes"),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Transfer Outcomes"),
         h("p", { class: "lede" }, "How JUCO players from these five states actually did once they got to a four-year school: their whole JUCO line next to their first two four-year seasons. " + TRH.length + " hitters and " + TRP.length + " pitchers who transferred 2017-2026 and got real playing time on both sides. This is the data behind the ", link("proj", "Projector"), " and the ", link("research", "Research"), " page."),
         h("div", { class: "filters" }, h("div", { class: "chips", style: "margin:0" }, [["h", "Hitters"], ["p", "Pitchers"]].map(function (x) { return h("button", { class: "chip", type: "button", "aria-pressed": oUI.k === x[0] ? "true" : "false", onclick: function () { oUI.k = x[0]; render(); } }, x[1]); })),

@@ -12,7 +12,7 @@ Live at https://keeganbeckstrom-cu.github.io/Juco-Stats/
 | Players | Every freshman, filterable by letter, state, major and commitment |
 | Teams | Every program, with tabs for each state and conference division |
 | Leaders | Leaderboards, with a Rankings tab for the 0-100 composite score |
-| Where They Go | Where each JUCO sends players (D1, D2, D3, NAIA in the five states, 2017-2027), placement tiers, each four-year school's JUCO sources, and how those transfers did (four-year OPS+/ERA+ and whether they became regulars). Its Transfer outcomes tab lists every transfer's JUCO and four-year lines side by side |
+| Where They Go | Where each JUCO sends players (D1, D2, D3, NAIA in the five states, 2017-2027), placement tiers, each four-year school's JUCO sources, and how those transfers did (four-year OPS+/ERA+ and whether they became regulars). Its Transfer outcomes tab lists every transfer's JUCO and four-year lines side by side. The Player lookup tab searches every past transfer (2,336 players); each has a page with his JUCO line and OPS+ next to his four-year line, what the Projector says for his JUCO line, and a compare with any current freshman. Past players also come up in the header search |
 | Projector | Every freshman's 2025-26 line projected to the four-year level (NAIA, D1, D2, D3): projected OPS+ or ERA+, the likely range, chance of becoming a regular, and the 10 most similar past transfers. Also takes a typed-in line for players not on the site |
 | Research | The study behind the Projector, written up: the data, a step-by-step worked example, which JUCO numbers predict the next level, what each level does to a line, a back-test of the projections, playing-time odds, limits and sources |
 | Commitments | Every freshman with a commitment: filter by level and JUCO state, counts by level, grouped by school, who entered it and when |
@@ -63,6 +63,7 @@ The site's code is split by area in `src/` and joined into `app.js`:
 | `50-players-teams.js` | NJCAA divisions; player, team, state, division, leaders, rankings, players, sources and majors pages |
 | `60-where-they-go.js` | Where They Go, placement tiers, four-year school pages |
 | `62-outcomes.js` | Transfer outcomes page and the outcome columns and summary on Where They Go pages |
+| `63-past-players.js` | Player lookup page and past-player profile pages |
 | `65-projector.js` | Projector page and the projection box on player pages |
 | `67-research.js` | Research page |
 | `70-notes-glossary.js` | Notes, glossary and commitments pages |

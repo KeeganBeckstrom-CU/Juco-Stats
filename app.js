@@ -78,9 +78,9 @@
     return sb.from("profiles").select("id,full_name,role").eq("id", CLOUD.user.id).maybeSingle().then(function (r) {
       var pr = r.data || {}; CLOUD.name = pr.full_name || CLOUD.user.email; CLOUD.role = pr.role || "";
       if (CLOUD.role !== "coach") { CLOUD.on = false; CLOUD.err = "This account isn't a coach account, so shared notes are off."; return; }
-      return Promise.all([sb.from("juco_commits").select("player_id,school"), sb.from("juco_notes").select("note_key,body,updated_name,updated_at")]).then(function (rs) {
+      return Promise.all([sb.from("juco_commits").select("player_id,school,updated_name,updated_at"), sb.from("juco_notes").select("note_key,body,updated_name,updated_at")]).then(function (rs) {
         if (rs[0].error || rs[1].error) { CLOUD.on = false; CLOUD.err = "Shared tables aren't set up yet (run supabase/juco_scouting.sql)."; return; }
-        CLOUD.commits = {}; (rs[0].data || []).forEach(function (x) { CLOUD.commits[x.player_id] = x.school; });
+        CLOUD.commits = {}; CLOUD.cmeta = {}; (rs[0].data || []).forEach(function (x) { CLOUD.commits[x.player_id] = x.school; CLOUD.cmeta[x.player_id] = { at: String(x.updated_at || ""), by: x.updated_name || "" }; });
         CLOUD.notes = {}; (rs[1].data || []).forEach(function (x) { CLOUD.notes[x.note_key] = { t: x.body, at: String(x.updated_at || "").slice(0, 10), by: x.updated_name || "" }; });
         CLOUD.on = true; CLOUD.err = "";
       });
@@ -158,15 +158,10 @@
     if (v === (BASE_COMMITS[id] || "")) delete LOCAL_COMMITS[id]; else LOCAL_COMMITS[id] = v;
     try { localStorage.setItem(COMMITKEY, JSON.stringify(LOCAL_COMMITS)); } catch (e) {}
   }
-  function commitsFile() {
-    var all = {}; Object.keys(BASE_COMMITS).forEach(function (k) { if (BASE_COMMITS[k]) all[k] = BASE_COMMITS[k]; });
-    Object.keys(LOCAL_COMMITS).forEach(function (k) { if (LOCAL_COMMITS[k]) all[k] = LOCAL_COMMITS[k]; else delete all[k]; });
-    var keys = Object.keys(all).sort();
-    return "window.COMMITS = {\n" + keys.map(function (k) { return "  " + JSON.stringify(k) + ": " + JSON.stringify(all[k]); }).join(",\n") + "\n};\n";
-  }
+
   // ---------- notes ----------
-  // Notes saved in notes.js (window.NOTES = { "p:player-id": "text" }) show for everyone;
-  // notes typed on the site are kept in this browser until copied into notes.js.
+  // Signed in, notes live in Supabase (juco_notes). Signed out they're kept in this browser.
+  // notes.js (window.NOTES) can still seed notes that everyone sees.
   // Keys: p:<player id>, t:<JUCO id>, x:<four-year school id>.
   var NOTEKEY = "juco-notes-v1";
   var BASE_NOTES = window.NOTES || {};
@@ -187,10 +182,6 @@
     if (CLOUD.on) { Object.keys(CLOUD.notes).forEach(function (k) { var t = (CLOUD.notes[k] || {}).t; if (t) all[k] = t; else delete all[k]; }); return all; }
     Object.keys(LOCAL_NOTES).forEach(function (k) { var t = (LOCAL_NOTES[k] || {}).t; if (t) all[k] = t; else delete all[k]; });
     return all;
-  }
-  function notesFile() {
-    var all = allNotes(), keys = Object.keys(all).sort();
-    return "window.NOTES = {\n" + keys.map(function (k) { return "  " + JSON.stringify(k) + ": " + JSON.stringify(all[k]); }).join(",\n") + "\n};\n";
   }
   function noteBox(k, label) {
     var saved = h("span", { class: "nsaved" }, noteAt(k) ? "Saved " + noteAt(k) : "");
@@ -536,34 +527,80 @@
   }
 
   function setNav(key) {
+    // States and divisions live under Teams; Rankings is a tab of Leaders.
+    if (/^lg-|^d-/.test(key)) key = "teams";
+    if (key === "rankings") key = "leaders";
     document.querySelectorAll(".nav a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("data-k") === key); });
   }
+  function tabs(items, cur) {
+    return h("div", { class: "tabs", role: "tablist" }, items.map(function (x) { return h("a", { class: "tab" + (x[0] === cur ? " on" : ""), href: "#" + x[0], role: "tab", "aria-selected": x[0] === cur ? "true" : "false" }, x[1]); }));
+  }
+  function stateTabs(cur) { return tabs([["teams", "All teams"]].concat(STATES.map(function (st) { return ["lg-" + slug(st), st]; })), cur); }
+  function leaderTabs(cur) { return tabs([["leaders", "Leaderboards"], ["rankings", "Rankings (composite score)"]], cur); }
 
   // ---------- pages ----------
+  var homeQ = "";
+  function homeSearch() {
+    var res = h("div", { class: "hres" });
+    var inp = h("input", { type: "search", class: "hsearch", placeholder: "Search any player or team…", value: homeQ, "aria-label": "Search players and teams" });
+    function draw() {
+      var t = homeQ.trim().toLowerCase(); res.replaceChildren();
+      if (t.length < 2) return;
+      var hitsH = idx.filter(function (x) { return x.key.indexOf(t) >= 0; }).slice(0, 10);
+      res.append.apply(res, hitsH.length ? hitsH.map(function (x) { return h("a", { href: "#" + x.href, class: "hhit" }, h("b", null, x.t), h("span", null, x.s)); }) : [h("p", { class: "unq" }, "No matches.")]);
+    }
+    inp.addEventListener("input", function () { homeQ = inp.value; draw(); });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { var a = res.querySelector("a"); if (a) location.hash = a.getAttribute("href"); } });
+    draw(); setTimeout(function () { if (!("ontouchstart" in window)) inp.focus(); }, 0);
+    return h("div", { class: "hsearchbox" }, inp, res);
+  }
+  function uncommittedBox(list, label, n) {
+    var L = ranked(list, all).filter(function (r) { return !commitOf(r.p); }).slice(0, n);
+    return h("div", { class: "dashcard" }, h("h3", null, label),
+      h("ol", { class: "dlist" }, L.map(function (r) { var s = S[r.p.sid]; return h("li", null, plink(r.p), h("span", { class: "dsub" }, s.short + " · " + (r.p.pos || "") + " "), njdTag(s.id), h("b", { class: "dscore" }, r.score.toFixed(1))); })),
+      h("p", { class: "dmore" }, link("players", "All players »")));
+  }
+  function activityBox() {
+    var items = [];
+    var notes = CLOUD.on ? CLOUD.notes : {};
+    if (CLOUD.on) {
+      Object.keys(CLOUD.notes).forEach(function (k) { var n = CLOUD.notes[k]; if (n && n.t) items.push({ at: n.at || "", by: n.by, kind: "note", k: k, text: n.t }); });
+      Object.keys(CLOUD.commits).forEach(function (id) { var m = (CLOUD.cmeta || {})[id] || {}; if (CLOUD.commits[id] && P[id]) items.push({ at: (m.at || "").slice(0, 10), by: m.by, kind: "commit", id: id, text: CLOUD.commits[id] }); });
+    } else {
+      Object.keys(LOCAL_NOTES).forEach(function (k) { var n = LOCAL_NOTES[k]; if (n && n.t) items.push({ at: n.at || "", kind: "note", k: k, text: n.t }); });
+    }
+    items.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+    var body = items.slice(0, 8).map(function (it) {
+      if (it.kind === "commit") { var p = P[it.id]; return h("li", null, h("span", { class: "dtag" }, "Commit"), plink(p), " → ", commitTag(it.text), h("span", { class: "dsub" }, " " + it.at + (it.by ? " · " + it.by : ""))); }
+      var t = noteTarget(it.k);
+      return h("li", null, h("span", { class: "dtag" }, "Note"), t.href ? link(t.href, t.name) : t.name, h("span", { class: "dsub" }, " " + it.at + (it.by ? " · " + it.by : "")), h("div", { class: "dnote" }, it.text.length > 140 ? it.text.slice(0, 140) + "…" : it.text));
+    });
+    return h("div", { class: "dashcard" }, h("h3", null, CLOUD.on ? "Latest from the staff" : "Your latest notes"),
+      body.length ? h("ul", { class: "dlist act" }, body) : h("p", { class: "unq" }, CLOUD.on ? "No notes or commitments yet." : "Nothing yet. Sign in with your Cleary PDP login (top right) to see the staff's notes and commitments."),
+      h("p", { class: "dmore" }, link("notes", "All notes »")));
+  }
+  function tierBox() {
+    var cnt = TIERS.map(function () { return 0; });
+    schools.forEach(function (s) { cnt[xScore(s.id).num - 1]++; });
+    return h("div", { class: "dashcard" }, h("h3", null, "JUCOs by placement tier"),
+      h("ul", { class: "dlist tiers" }, TIERS.map(function (t, i) {
+        return h("li", null, h("a", { href: "#where", onclick: function () { wUI.tier = i + 1; } }, h("span", { class: "tier " + t[2] }, t[1])), h("b", null, " " + cnt[i]), h("span", { class: "dsub" }, cnt[i] === 1 ? " school" : " schools"));
+      })),
+      h("p", { class: "unq", style: "margin:6px 0 0" }, "Tier 1 programs send the most players to four-year schools, mostly D1. Tiers 3-5 are where an NAIA program usually wins recruits."),
+      h("p", { class: "dmore" }, link("where", "Where They Go »")));
+  }
   function pageHome() {
     setNav("home"); document.title = SITE;
-    var topH = ranked(J.batting, all).slice(0, 5), topP = ranked(J.pitching, all).slice(0, 5);
-    var hero = h("div", { class: "home-hero" },
-      h("div", null,
-        h("h1", { style: "font-size:34px" }, "2025-26 JUCO Freshman Stats"),
-        h("p", { class: "lede" }, "Batting and pitching for every freshman at the " + schools.length + " junior college baseball programs in Michigan, Ohio, Indiana, Illinois and Wisconsin. " + players.length + " players, sortable tables, leaderboards, and a composite ranking built for recruiting."),
-        h("dl", { class: "summary", style: "margin-top:16px" }, [["Programs", schools.length], ["States", STATES.length], ["Divisions", STATES.reduce(function (a, st) { return a + divsOf(st).length; }, 0)], ["Freshmen", players.length], ["Ranked hitters", ranked(J.batting, all).length], ["Ranked pitchers", ranked(J.pitching, all).length]].map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, x[1])); })),
-        h("div", { class: "section", style: "margin-top:18px" }, h("div", { class: "sechead" }, h("h2", null, "Browse by division")),
-          h("table", { class: "stats" }, h("tbody", null, STATES.map(function (st) { return h("tr", null, h("td", { class: "l" }, h("b", null, link("lg-" + slug(st), st))), h("td", { class: "l", style: "white-space:normal" }, divsOf(st).map(function (dv, i) { return [i ? " · " : "", link("d-" + slug(st + " " + dv), dv), " (" + schoolsIn(st, dv).length + ")"]; }))); }))))),
-      h("aside", { class: "infobox" },
-        h("h3", null, "Top-ranked freshmen"),
-        h("p", { style: "margin:0 0 4px;font-weight:700" }, "Hitters"),
-        h("ol", { style: "margin:0 0 8px;padding-left:20px" }, topH.map(function (r) { return h("li", null, plink(r.p), " · ", S[r.p.sid].name, " · ", h("b", null, r.score.toFixed(1))); })),
-        h("p", { style: "margin:0 0 4px;font-weight:700" }, "Pitchers"),
-        h("ol", { style: "margin:0;padding-left:20px" }, topP.map(function (r) { return h("li", null, plink(r.p), " · ", S[r.p.sid].name, " · ", h("b", null, r.score.toFixed(1))); })),
-        h("p", { style: "margin:8px 0 0" }, link("rankings", "Full rankings »"))));
-    var boxes = ["BA", "HR", "OPS", "SB", "ERA", "SO", "outs", "WHIP"].map(function (k) { return leaderBox(LB.filter(function (d) { return d.k === k && (d.src === (["ERA", "SO", "outs", "WHIP"].indexOf(k) >= 0 ? "pit" : "bat")); })[0], all, 5); });
-    var teams = h("div", { class: "grid2" }, STATES.map(function (st) {
-      return h("div", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, link("lg-" + slug(st), st))),
-        h("div", { class: "grid", style: "margin-top:10px" }, schoolsIn(st).map(teamCard)));
-    }));
-    return [favSection(), hero, h("div", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "League leaders"), h("span", { class: "note" }, "All five states"), h("span", { class: "tools" }, link("leaders", "All leaderboards »"))),
-      h("div", { class: "grid", style: "margin-top:12px" }, boxes)), teams];
+    var head = h("div", { class: "dashhead" },
+      h("div", null, h("h1", null, "Recruiting Board"),
+        h("p", { class: "lede" }, players.length + " freshmen at " + schools.length + " junior colleges in Michigan, Ohio, Indiana, Illinois and Wisconsin, with " + J.season + " stats, commitments, notes, and where each school sends its players.")),
+      homeSearch());
+    var boxes = ["OPS", "HR", "ERA", "SO"].map(function (k) { return leaderBox(LB.filter(function (d) { return d.k === k && (d.src === (["ERA", "SO"].indexOf(k) >= 0 ? "pit" : "bat")); })[0], all, 5); });
+    return [head,
+      h("div", { class: "dash" }, uncommittedBox(J.batting, "Top uncommitted hitters", 8), uncommittedBox(J.pitching, "Top uncommitted pitchers", 8), activityBox(), tierBox()),
+      favSection(),
+      h("div", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "League leaders"), h("span", { class: "note" }, "All five states"), h("span", { class: "tools" }, link("leaders", "All leaderboards »"))),
+        h("div", { class: "grid", style: "margin-top:12px" }, boxes))];
   }
   function favSection() {
     var B = {}, PI = {};
@@ -601,7 +638,6 @@
     function line(lbl, v) { if (v && v !== "NA") bio.push(h("p", null, h("strong", null, lbl + ": "), v)); }
     line("Position", p.pos); line("Bats/Throws", p.bt); line("Class", p.cls + " (2025-26)");
     bio.push(h("p", null, h("strong", null, "School: "), tlink(s), " (" + s.div + ", " + s.state + ") ", njdTag(s.id)));
-    bio.push(placeBox(s.id));
     line("High School", p.hs); line("Hometown", p.home); line("Previous School", p.prev); if (p.major && p.major !== "NA") bio.push(h("p", null, h("strong", null, "Major: "), majorLinks(p)));
     if (p.no) line("Uniform", "#" + p.no);
     var sum = [];
@@ -616,14 +652,16 @@
         " · #" + d.n + " in ", link("d-" + s.dslug, s.div), " · #" + st.n + " in ", link("rankings", s.state), " · #" + a.n + " of " + a.of + " overall"));
     });
     var head = h("div", { class: "pagehead" }, logo(s),
-      h("div", { class: "meta" }, h("h1", null, p.name, " ", star("p", p.id, p.name)), h("div", { class: "plinks" }, socials(p, true), googleBtn(p)), bio, commitBox(p), noteBox("p:" + p.id, p.name), rankBits,
+      h("div", { class: "meta" }, h("h1", null, p.name, " ", star("p", p.id, p.name)), h("div", { class: "plinks" }, socials(p, true), googleBtn(p)), h("div", { class: "facts" }, bio), rankBits,
         h("dl", { class: "summary" }, sum.map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, x[1])); })),
         h("div", { class: "teambar", style: "background:linear-gradient(90deg," + s.c1 + " 70%," + s.c2 + " 70%)" })));
     var fromM = cameFromMajor();
-    var out = [crumbs([["Home", "home"], [s.state, "lg-" + slug(s.state)], [s.name, "t-" + s.id], [p.name]]),
-      fromM ? h("div", { class: "majnav" }, h("a", { class: "btn majback", href: "#m-" + fromM.slug }, "← Back to " + fromM.name), h("a", { class: "btn", href: "#majors" }, "All majors")) : null, head];
+    var out = [crumbs([["Home", "home"], ["Teams", "teams"], [s.state, "lg-" + slug(s.state)], [s.name, "t-" + s.id], [p.name]]),
+      fromM ? h("div", { class: "majnav" }, h("a", { class: "btn majback", href: "#m-" + fromM.slug }, "← Back to " + fromM.name), h("a", { class: "btn", href: "#majors" }, "All majors")) : null, head,
+      h("div", { class: "scout" }, h("div", { class: "scard" }, h("h3", null, "Commitment"), commitBox(p)), h("div", { class: "scard" }, noteBox("p:" + p.id, p.name)))];
     if (b) { var rb = Object.assign({}, b, { _season: J.season, _team: s.name }); out.push(table({ id: "bat-" + id, title: "Standard Batting", file: slug(p.name) + "-batting", cols: [{ k: "_season", l: "Year", t: "Season", cls: "l", v: function () { return J.season; }, cell: function () { return J.season; } }, { k: "_team", l: "Tm", t: "Team", cls: "l", v: function () { return s.name; }, cell: function () { return tlink(s); } }, C.cls].concat(BAT, [C.score]), rows: [rb] })); }
     if (r) { var rp = Object.assign({}, r); out.push(table({ id: "pit-" + id, title: "Standard Pitching", file: slug(p.name) + "-pitching", cols: [{ k: "_season", l: "Year", t: "Season", cls: "l", v: function () { return J.season; }, cell: function () { return J.season; } }, { k: "_team", l: "Tm", t: "Team", cls: "l", v: function () { return s.name; }, cell: function () { return tlink(s); } }, C.cls].concat(PIT, [C.score]), rows: [rp] })); }
+    out.push(placeDetails(s.id));
     var mates = players.filter(function (q) { return q.sid === p.sid && q.id !== p.id; }).sort(function (a, c) { return lastName(a.name).localeCompare(lastName(c.name)); });
     out.push(h("section", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "More " + s.name + " freshmen")),
       h("p", { style: "font-size:13px;line-height:1.9" }, mates.map(function (q, i) { return [i ? " · " : "", plink(q)]; }))));
@@ -653,7 +691,7 @@
 
   function pageTeams() {
     setNav("teams"); document.title = "Teams | " + SITE;
-    var out = [crumbs([["Home", "home"], ["Teams"]]), h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Teams"), h("p", { class: "lede" }, schools.length + " junior college baseball programs, by state and conference division.")))];
+    var out = [crumbs([["Home", "home"], ["Teams"]]), stateTabs("teams"), h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Teams"), h("p", { class: "lede" }, schools.length + " junior college baseball programs, by state and conference division.")))];
     STATES.forEach(function (st) {
       divsOf(st).forEach(function (dv) {
         out.push(h("section", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, link("d-" + slug(st + " " + dv), st + " · " + dv))),
@@ -691,7 +729,7 @@
   function pageLeague(st) {
     st = STATES.filter(function (x) { return slug(x) === st; })[0]; if (!st) return notFound();
     setNav("lg-" + slug(st)); document.title = st + " JUCOs | " + SITE;
-    var out = [crumbs([["Home", "home"], [st + " JUCOs"]]), h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, J.season + " " + st + " Junior College Baseball"),
+    var out = [crumbs([["Home", "home"], ["Teams", "teams"], [st]]), stateTabs("lg-" + slug(st)), h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, J.season + " " + st + " Junior College Baseball"),
       h("p", { class: "lede" }, schoolsIn(st).length + " programs in " + divsOf(st).length + " divisions. Freshman stats only."),
       h("div", { class: "chips" }, divsOf(st).map(function (dv) { return link("d-" + slug(st + " " + dv), dv, "chip"); }))))];
     divsOf(st).forEach(function (dv) {
@@ -704,7 +742,7 @@
     var s0 = schools.filter(function (s) { return s.dslug === ds; })[0]; if (!s0) return notFound();
     var st = s0.state, dv = s0.div;
     setNav("lg-" + slug(st)); document.title = dv + " (" + st + ") | " + SITE;
-    return [crumbs([["Home", "home"], [st + " JUCOs", "lg-" + slug(st)], [dv]]),
+    return [crumbs([["Home", "home"], ["Teams", "teams"], [st, "lg-" + slug(st)], [dv]]), stateTabs("lg-" + slug(st)),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, J.season + " " + dv), h("p", null, st + " · " + schoolsIn(st, dv).length + " teams"),
         h("div", { class: "chips" }, divsOf(st).map(function (d) { return link("d-" + slug(st + " " + d), d, "chip"); }), link("lg-" + slug(st), st + " Top 25", "chip")))),
       table({ id: "dt-" + ds, title: "Teams", cols: TEAMCOLS, rows: teamRowsFor(schoolsIn(st, dv)), file: ds + "-teams" })]
@@ -715,7 +753,7 @@
   var rankUI = { scope: "All", sub: null };
   function pageRankings() {
     setNav("rankings"); document.title = "Freshman Rankings | " + SITE;
-    var scope = rankUI.scope, out = [crumbs([["Home", "home"], ["Freshman Rankings"]]),
+    var scope = rankUI.scope, out = [crumbs([["Home", "home"], ["Freshman Rankings"]]), leaderTabs("rankings"),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Freshman Rankings"),
         h("p", { class: "lede" }, "Composite score from 0 to 100. Each stat is a percentile against every qualified freshman in all five states, so a score means the same thing everywhere. ", link("glossary", "How it's calculated")),
         h("div", { class: "chips", role: "tablist" }, ["All"].concat(STATES).map(function (x) {
@@ -739,7 +777,7 @@
     var sc = leadUI.scope, fn = all;
     if (sc.indexOf("s:") === 0) fn = inState(sc.slice(2));
     if (sc.indexOf("d:") === 0) { var a = sc.slice(2).split("|"); fn = inDiv(a[0], a[1]); }
-    return [crumbs([["Home", "home"], ["Leaderboards"]]),
+    return [crumbs([["Home", "home"], ["Leaderboards"]]), leaderTabs("leaders"),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, J.season + " Freshman Leaderboards"),
         h("div", { class: "filters" }, h("label", { for: "lead-scope" }, "Show: "), sel, h("span", { class: "unq" }, "Rate stats need 25 AB or 10 IP")))),
       h("h2", { style: "font-size:22px;margin:0 0 10px" }, "Batting"), h("div", { class: "grid", style: "margin-bottom:24px" }, LB.filter(function (d) { return d.src === "bat"; }).map(function (d) { return leaderBox(d, fn, 10); })),
@@ -800,7 +838,7 @@
           h("label", { for: "pl-mtype" }, "Major type "), h("select", { id: "pl-mtype", onchange: function (e) { plUI.mtype = e.target.value; render(); } }, [["both", "Listed + planned"], ["listed", "Listed only"], ["planned", "Planned only"]].map(function (o) { return h("option", { value: o[0], selected: plUI.mtype === o[0] }, o[1]); })),
           h("label", { for: "pl-commit" }, "Commitment "), h("select", { id: "pl-commit", onchange: function (e) { plUI.commit = e.target.value; render(); } }, [["all", "All"], ["yes", "Committed (" + players.filter(function (p) { return commitOf(p); }).length + ")"], ["no", "Not committed"]].map(function (o) { return h("option", { value: o[0], selected: plUI.commit === o[0] }, o[1]); })),
           h("span", { class: "unq" }, rows.length + " shown"),
-          Object.keys(LOCAL_COMMITS).length ? h("button", { class: "btn", type: "button", title: "Copy every commitment, including ones added in this browser, as a new commits.js file", onclick: function () { var t = commitsFile(); if (navigator.clipboard && navigator.clipboard.writeText && !FRAMED) navigator.clipboard.writeText(t).then(function () { toast("commits.js copied"); }, function () { showCsv(t); }); else showCsv(t); } }, "Copy commits.js (" + Object.keys(LOCAL_COMMITS).length + (Object.keys(LOCAL_COMMITS).length === 1 ? " new edit)" : " new edits)")) : null))),
+          Object.keys(LOCAL_COMMITS).length && !CLOUD.on ? h("span", { class: "unq" }, Object.keys(LOCAL_COMMITS).length + " commitment edit(s) only in this browser. Sign in (top right) and use Upload them to share.") : null))),
       table({ id: "players", title: "Player Index", cols: cols, rows: rows, sort: { k: "_name", dir: 1 }, file: "players" })];
   }
 
@@ -878,8 +916,7 @@
   var LVS = ["D1", "D2", "D3", "NAIA"];
   function lvOf(r) { var f = FOUR_BY_ID[r[1]]; return f ? f.div : ""; }
   function xRows(jid, lv) { return XF.rows.filter(function (r) { return r[0] === jid && (!lv || lv === "all" || lvOf(r) === lv); }); }
-  function xTier(n3) { return n3 >= 10 ? ["D1 pipeline", "t-hi"] : n3 >= 5 ? ["Regular D1 feeder", "t-mid"] : n3 >= 1 ? ["Occasional D1", "t-lo"] : ["No recent D1", "t-none"]; }
-  function xSummary(jid, lv) {
+    function xSummary(jid, lv) {
     var R = xRows(jid, lv), by = {}, dest = {};
     R.forEach(function (r) { by[r[2]] = (by[r[2]] || 0) + 1; dest[r[1]] = (dest[r[1]] || 0) + 1; });
     var n3 = R.filter(function (r) { return r[2] >= RECENT_FROM; }).length;
@@ -913,6 +950,18 @@
       h("p", { class: "plevels" }, LVS.map(function (L, i) { return [i ? " · " : "", h("b", null, L), " " + x.by3[L] + " / " + x.by[L]]; }), h("span", { class: "unq" }, "  (last 3 seasons / since " + XF.first + ")")),
       a.top.length ? h("p", { class: "dests" }, a.top.slice(0, 6).map(function (id) { return d1Tag(id, a.dest[id], jid); }), " ", link("w-" + jid, "All " + a.n + " players →")) : null);
   }
+  function badgeLegend() {
+    var f = FOUR_BY_ID["grand-valley-state"] || FOUR[0];
+    return h("div", { class: "legend", "aria-label": "Badge key" }, h("strong", null, "Key:"),
+      h("span", null, d1Tag(f.id), "four-year school (its colors; click for its JUCO players)"),
+      h("span", null, h("span", { class: "njd njd-d1" }, "NJCAA D1"), h("span", { class: "njd njd-d2" }, "D2"), h("span", { class: "njd njd-d3" }, "D3"), "JUCO level"),
+      h("span", null, TIERS.map(function (t, i) { return h("span", { class: "tier " + t[2], title: t[1] }, String(i + 1)); }), "placement tier, 1 best"));
+  }
+  function placeDetails(jid) {
+    var s = S[jid], x = xScore(jid);
+    var d = h("details", { class: "placedet" }, h("summary", null, h("strong", null, "Where " + s.short + " players go"), " ", tierTag(jid, true), " ", h("span", { class: "unq" }, x.lean + " · " + x.n + " players since " + XF.first)), placeBox(jid));
+    return d;
+  }
   function d1Tag(id, n, jid) {
     var f = FOUR_BY_ID[id]; if (!f) return id;
     var href = jid ? "#w-" + jid + "~" + id : "#x-" + id;
@@ -924,7 +973,7 @@
       var v = by[y] || 0; return h("i", { class: y >= RECENT_FROM ? "rec" : null, style: "height:" + (v ? 3 + Math.round(v / max * 17) : 1) + "px" });
     }));
   }
-  var wUI = { state: "all", lv: "D1" };
+  var wUI = { state: "all", lv: "all" };
   function lvChips(onPick) {
     return h("div", { class: "chips" }, LVS.concat(["all"]).map(function (x) {
       return h("button", { class: "chip", type: "button", "aria-pressed": wUI.lv === x ? "true" : "false", onclick: function () { wUI.lv = x; render(); } }, LV_LABEL[x]);
@@ -933,35 +982,32 @@
   function pageWhere() {
     setNav("where"); document.title = "Where They Go | " + SITE;
     var lv = wUI.lv;
-    var rows = schools.filter(function (s) { return (wUI.state === "all" || s.state === wUI.state) && (!wUI.nj || wUI.nj === "all" || njdOf(s.id) === wUI.nj); }).map(function (s) {
+    var rows = schools.filter(function (s) { return (wUI.state === "all" || s.state === wUI.state) && (!wUI.nj || wUI.nj === "all" || njdOf(s.id) === wUI.nj) && (!wUI.tier || xScore(s.id).num === +wUI.tier); }).map(function (s) {
       var o = { s: s, x: xSummary(s.id, lv) }; LVS.forEach(function (L) { o[L] = xSummary(s.id, L); }); o.d = o.D1; return o;
     });
     var cols = [
       { k: "_school", l: "JUCO", t: "Junior college", cls: "l school", v: function (r) { return r.s.name; }, cell: function (r) { return [logo(r.s, "mini"), link("w-" + r.s.id, r.s.name)]; }, asc: true },
       { k: "_st", l: "St", t: "State", cls: "l", v: function (r) { return r.s.state; }, asc: true },
       { k: "_nj", l: "JUCO Div", t: "NJCAA division (D1 full scholarships, D2 tuition/books, D3 no athletic aid)", cls: "l", v: function (r) { return njdOf(r.s.id) || "?"; }, cell: function (r) { return njdTag(r.s.id); }, asc: true },
-      { k: "_d3", l: "D1 L3", t: "D1 players in the last three seasons (" + RECENT_FROM + "-" + XF.last + ")", v: function (r) { return r.d.n3; } },
-      { k: "_dn", l: "D1 All", t: "D1 players, " + XF.first + "-" + XF.last, v: function (r) { return r.d.n; } },
-      { k: "_23", l: "D2 L3", t: "D2 players in the last three seasons", v: function (r) { return r.D2.n3; } },
-      { k: "_2n", l: "D2 All", t: "D2 players, " + XF.first + "-" + XF.last, v: function (r) { return r.D2.n; } },
-      { k: "_33", l: "D3 L3", t: "D3 players in the last three seasons", v: function (r) { return r.D3.n3; } },
-      { k: "_3n", l: "D3 All", t: "D3 players, " + XF.first + "-" + XF.last, v: function (r) { return r.D3.n; } },
-      { k: "_n3", l: "NAIA L3", t: "NAIA players in the last three seasons", v: function (r) { return r.NAIA.n3; } },
-      { k: "_nn", l: "NAIA All", t: "NAIA players, " + XF.first + "-" + XF.last, v: function (r) { return r.NAIA.n; } },
-      { k: "_tier", l: "D1 read", t: "D1 pipeline = 10+ D1 players in the last 3 seasons · Regular = 5-9 · Occasional = 1-4", cls: "l", v: function (r) { return xTier(r.d.n3)[0]; }, cell: function (r) { var t = xTier(r.d.n3); return h("span", { class: "tier " + t[1] }, t[0]); }, sortv: function (r) { return r.d.n3; } },
-      { k: "_pt", l: "Placement tier", t: "Tier from the placement score: weighted four-year placements per season (D1 4, D2 2.5, NAIA 2, D3 1.5; last three seasons count double). Tier 1 15+, Tier 2 10-15, Tier 3 6-10, Tier 4 3-6, Tier 5 under 3", cls: "l", v: function (r) { return xScore(r.s.id).tier; }, cell: function (r) { return tierTag(r.s.id); }, sortv: function (r) { return xScore(r.s.id).score; } },
-      { k: "_ps", l: "Score", t: "Placement score (points per season)", v: function (r) { return xScore(r.s.id).score.toFixed(1); }, sortv: function (r) { return xScore(r.s.id).score; } },
-      { k: "_spark", l: LV_LABEL[lv] + " by season", t: "Players per season (darker = last three seasons)", cls: "l", nosort: true, v: function (r) { return XYEARS.map(function (y) { return r.x.by[y] || 0; }).join(" "); }, cell: function (r) { return sparkBars(r.x.by); } },
-      { k: "_top", l: "Top " + LV_LABEL[lv] + " destinations", t: "Most common destinations", cls: "l", nosort: true, v: function (r) { return r.x.top.slice(0, 4).map(function (id) { return (FOUR_BY_ID[id] || {}).short + " " + r.x.dest[id]; }).join(", "); }, cell: function (r) { return h("span", { class: "dests" }, r.x.top.slice(0, 4).map(function (id) { return d1Tag(id, r.x.dest[id], r.s.id); })); } }];
+      { k: "_pt", l: "Tier", t: "Placement tier: weighted four-year placements per season (D1 4, D2 2.5, NAIA 2, D3 1.5; last three seasons count double). Tier 1 15+, Tier 2 10-15, Tier 3 6-10, Tier 4 3-6, Tier 5 under 3", cls: "l", v: function (r) { return xScore(r.s.id).tier; }, cell: function (r) { return tierTag(r.s.id); }, sortv: function (r) { return xScore(r.s.id).score; } },
+      { k: "_ps", l: "Score", t: "Placement score (points per season)", v: function (r) { return xScore(r.s.id).score.toFixed(1); }, sortv: function (r) { return xScore(r.s.id).score; } }]
+      .concat(LVS.map(function (L) {
+        return { k: "_c" + L, l: L, t: L + " players: last three seasons (" + RECENT_FROM + "-" + XF.last + ")" + (wUI.allt ? " / all seasons since " + XF.first : ""), v: function (r) { return wUI.allt ? r[L].n3 + " / " + r[L].n : r[L].n3; }, sortv: function (r) { return r[L].n3 * 1000 + r[L].n; } };
+      })).concat([
+      { k: "_spark", l: lv === "all" ? "By season" : LV_LABEL[lv] + " by season", t: "Players per season (darker = last three seasons)", cls: "l", nosort: true, v: function (r) { return XYEARS.map(function (y) { return r.x.by[y] || 0; }).join(" "); }, cell: function (r) { return sparkBars(r.x.by); } },
+      { k: "_top", l: lv === "all" ? "Top destinations" : "Top " + LV_LABEL[lv] + " destinations", t: "Most common destinations", cls: "l", nosort: true, v: function (r) { return r.x.top.slice(0, 4).map(function (id) { return (FOUR_BY_ID[id] || {}).short + " " + r.x.dest[id]; }).join(", "); }, cell: function (r) { return h("span", { class: "dests" }, r.x.top.slice(0, 4).map(function (id) { return d1Tag(id, r.x.dest[id], r.s.id); })); } }]);
     var cnt = function (L) { return XF.rows.filter(function (r) { return lvOf(r) === L; }).length; }, cov = function (L) { return XF.covered.filter(function (id) { return (FOUR_BY_ID[id] || {}).div === L; }).length; };
     var summ = LVS.filter(function (L) { return cov(L) > 0; }).map(function (L) { return cnt(L) + " " + L + " players on " + cov(L) + " " + L + " rosters"; }).join(", ");
     return [crumbs([["Home", "home"], ["Where They Go"]]),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Where They Go"),
-        h("p", { class: "lede" }, "Where these junior colleges send players: " + summ + " in Michigan, Ohio, Indiana, Illinois and Wisconsin, " + XF.first + "-" + XF.last + " seasons. A JUCO with 10 or more D1 players in the last three seasons is marked as a D1 pipeline. The D2, D3 and NAIA columns show who else is already recruiting a JUCO. Click any school badge to see the players."),
+        h("p", { class: "lede" }, "Where these junior colleges send players: " + summ + " in Michigan, Ohio, Indiana, Illinois and Wisconsin, " + XF.first + "-" + XF.last + " seasons. Each JUCO gets a placement tier (1-5) from how many players it sends and to what level. The D2, D3 and NAIA columns show who else is already recruiting a JUCO. Click any school badge to see the players."),
         h("div", { class: "filters" }, h("label", { for: "w-state" }, "State "), h("select", { id: "w-state", onchange: function (e) { wUI.state = e.target.value; render(); } }, [["all", "All"]].concat(STATES.map(function (x) { return [x, x]; })).map(function (o) { return h("option", { value: o[0], selected: wUI.state === o[0] }, o[1]); })),
           h("label", { for: "w-nj" }, " JUCO division "), h("select", { id: "w-nj", onchange: function (e) { wUI.nj = e.target.value; render(); } }, [["all", "All"], ["D1", "NJCAA D1"], ["D2", "NJCAA D2"], ["D3", "NJCAA D3"]].map(function (o) { return h("option", { value: o[0], selected: (wUI.nj || "all") === o[0] }, o[1]); })),
+          h("label", { for: "w-tier" }, " Tier "), h("select", { id: "w-tier", onchange: function (e) { wUI.tier = +e.target.value || 0; render(); } }, [h("option", { value: "0", selected: !wUI.tier }, "All")].concat(TIERS.map(function (t, i) { return h("option", { value: String(i + 1), selected: +wUI.tier === i + 1 }, t[1]); }))),
+          h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!wUI.allt, onchange: function (e) { wUI.allt = e.target.checked; render(); } }), " Show all-time counts"),
           h("span", { class: "plab" }, "Bars and destinations"), lvChips()))),
-      table({ id: "where", title: "Placements by JUCO", note: "Click a JUCO for every player and where he went, or a school badge for the players who went there", cols: cols, rows: rows, sort: { k: lv === "NAIA" ? "_n3" : "_d3", dir: -1 }, file: "juco-placements" }),
+      badgeLegend(),
+      table({ id: "where", title: "Placements by JUCO", note: "Click a JUCO for every player and where he went, or a school badge for the players who went there", cols: cols, rows: rows, sort: { k: "_ps", dir: -1 }, file: "juco-placements" }),
       d1Section(lv), whereNotes()];
   }
   function d1Section(lv) {
@@ -984,7 +1030,7 @@
       h("li", null, "D2 and D3 rosters were read the same way. Where a roster has no Previous School column, a JUCO whose name is also a town (McHenry, Oakton, Kankakee, Lorain, Alpena, Vincennes, Cuyahoga, Schoolcraft) only counts when The Baseball Cube also lists the player at that JUCO, so a hometown isn't mistaken for a junior college."),
       h("li", null, "Many NAIA rosters have no Previous School column. For those, a JUCO only shows up when the school lists it with the high school, so NAIA counts run low."),
       h("li", null, "Extra players come from The Baseball Cube: a player with the same Cube player ID on a JUCO register and, in the same or a later season, a four-year register here counts for that JUCO. Cube's JUCO registers are thin before 2022, so this mostly fills 2022 on. Grand Rapids CC rosters were also name-matched against Cube's four-year registers."),
-      h("li", null, "Placement tiers: each player counts by the level he went to (D1 4 points, D2 2.5, NAIA 2, D3 1.5), and players from the last three seasons count double. The total is divided by the number of seasons plus three, so the score reads as points per season. Tier 1 Elite Pipeline is 15 or more, Tier 2 Strong Feeder 10 to 15, Tier 3 Steady Feeder 6 to 10, Tier 4 Developing 3 to 6, Tier 5 Limited under 3. The D1 read (pipeline, regular, occasional) still counts D1 players only."),
+      h("li", null, "Placement tiers: each player counts by the level he went to (D1 4 points, D2 2.5, NAIA 2, D3 1.5), and players from the last three seasons count double. The total is divided by the number of seasons plus three, so the score reads as points per season. Tier 1 Elite Pipeline is 15 or more, Tier 2 Strong Feeder 10 to 15, Tier 3 Steady Feeder 6 to 10, Tier 4 Developing 3 to 6, Tier 5 Limited under 3."),
       h("li", null, "Seasons are spring seasons: " + XF.last + " is the current " + (XF.last - 1) + "-" + String(XF.last).slice(2) + " roster."),
       h("li", null, ["Gaps: ", XF.gaps.map(function (g, i) { var f = FOUR_BY_ID[g[0]]; return [i ? "; " : "", h("b", null, f ? f.name : g[0]), " (" + g[2] + ")"]; })])));
   }
@@ -992,7 +1038,7 @@
     var parts = arg.split("~"), jid = parts[0], dest = parts[1] && FOUR_BY_ID[parts[1]] ? parts[1] : null;
     var s = S[jid]; if (!s) return notFound();
     setNav("where"); document.title = s.name + " Placements | " + SITE;
-    var d = xSummary(jid, "D1"), n = xSummary(jid, "NAIA"), x = xSummary(jid, dest ? "all" : wUI.lv), t = xTier(d.n3);
+    var d = xSummary(jid, "D1"), n = xSummary(jid, "NAIA"), x = xSummary(jid, dest ? "all" : wUI.lv);
     var rows = x.rows.filter(function (r) { return !dest || r[1] === dest; }).map(function (r) { return { r: r }; });
     var df = dest ? FOUR_BY_ID[dest] : null;
     var cols = [
@@ -1004,7 +1050,7 @@
     cols.forEach(function (c) { if (!c.cell && c.v) c.cell = c.v; });
     return [crumbs([["Home", "home"], ["Where They Go", "where"], [s.name]]),
       h("div", { class: "pagehead" }, logo(s), h("div", { class: "meta" }, h("h1", null, s.name + ": Where They Go"),
-        h("p", null, njdTag(jid), " ", tierTag(jid, true), " ", h("span", { class: "unq" }, xScore(jid).lean), " · ", h("span", { class: "tier " + t[1] }, t[0])),
+        h("p", null, njdTag(jid), " ", tierTag(jid, true), " ", h("span", { class: "unq" }, xScore(jid).lean)),
         h("p", null, LVS.map(function (L, i) { var q = xSummary(jid, L); return [i ? " · " : "", L + ": ", h("b", null, q.n3), " last three, ", h("b", null, q.n), " since " + XF.first]; })),
         dest ? h("p", null, "Showing only ", d1Tag(dest), " · ", link("w-" + jid, "Show all schools")) : lvChips(),
         h("p", null, sparkBars(x.by), " ", h("small", { class: "unq" }, LV_LABEL[wUI.lv] + ", " + XF.first + "-" + XF.last)),
@@ -1059,14 +1105,14 @@
         h("p", { class: "lede" }, CLOUD.on ? "Every note in one place, shared with every Cleary coach. Add notes from any player page, team page, or Where They Go school page." : "Every note in one place. Add notes from any player page, team page, or Where They Go school page. Signed out, notes are saved only in this browser; sign in with your Cleary PDP login (top right) to share them with the staff."),
         h("div", { class: "filters" }, search,
           h("div", { class: "chips" }, ["all", "Player", "JUCO", "Four-year"].map(function (x) { return h("button", { class: "chip", type: "button", "aria-pressed": nUI.kind === x ? "true" : "false", onclick: function () { nUI.kind = x; render(); } }, x === "all" ? "All" : x === "JUCO" ? "JUCOs" : x + "s"); })),
-          nLocal && !CLOUD.on ? h("button", { class: "btn", type: "button", title: "Copy every note as a new notes.js file", onclick: function () { var t = notesFile(); if (navigator.clipboard && navigator.clipboard.writeText && !FRAMED) navigator.clipboard.writeText(t).then(function () { toast("notes.js copied"); }, function () { showCsv(t); }); else showCsv(t); } }, "Copy notes.js (" + nLocal + (nLocal === 1 ? " new edit)" : " new edits)")) : null))),
+          nLocal && !CLOUD.on ? h("span", { class: "unq" }, nLocal + (nLocal === 1 ? " edit is" : " edits are") + " only in this browser. Sign in (top right) and use Upload them to share.") : null))),
       rows.length ? table({ id: "notes", title: rows.length + (rows.length === 1 ? " Note" : " Notes"), cols: cols, rows: rows, sort: { k: "_at", dir: -1 }, file: "juco-notes" })
         : h("p", { class: "unq" }, Object.keys(all).length ? "No notes match." : "No notes yet. Open a player or team and type in the Notes box.")];
   }
   function whereBox(jid) {
-    var d = xSummary(jid, "D1"), n = xSummary(jid, "NAIA"), t = xTier(d.n3), a = xSummary(jid, "all");
+    var d = xSummary(jid, "D1"), n = xSummary(jid, "NAIA"), a = xSummary(jid, "all");
     return h("section", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "Where They Go")),
-      h("p", null, tierTag(jid, true), " ", h("span", { class: "tier " + t[1] }, t[0]), " · ", LVS.map(function (L, i) { var q = xSummary(jid, L); return [i ? " · " : "", L + ": ", h("b", null, q.n3), " (" + q.n + ")"]; }), " in the last three seasons (since " + XF.first + ") ", link("w-" + jid, "See every player")),
+      h("p", null, tierTag(jid, true), " · ", LVS.map(function (L, i) { var q = xSummary(jid, L); return [i ? " · " : "", L + ": ", h("b", null, q.n3), " (" + q.n + ")"]; }), " in the last three seasons (since " + XF.first + ") ", link("w-" + jid, "See every player")),
       a.top.length ? h("p", { class: "dests" }, a.top.slice(0, 10).map(function (id) { return d1Tag(id, a.dest[id], jid); })) : null);
   }
 
@@ -1074,7 +1120,7 @@
     setNav("glossary"); document.title = "Glossary | " + SITE;
     var dl = h("dl", { class: "glossary" });
     BAT.concat(PIT).forEach(function (c) { add(dl, [h("dt", null, c.l), h("dd", null, c.t)]); });
-    return [crumbs([["Home", "home"], ["Glossary"]]), h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Glossary & Methods"))),
+    return [crumbs([["Home", "home"], ["Glossary"]]), h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Glossary & Methods"), badgeLegend())),
       h("div", { class: "grid2" },
         h("section", { class: "infobox" }, h("h3", null, "Freshman composite score"),
           h("ul", null,

@@ -12,7 +12,7 @@
   J.batting.forEach(function (b) { B[b.id] = b; b.p = P[b.id]; });
   J.pitching.forEach(function (r) { PI[r.id] = r; r.p = P[r.id]; });
   var STATES = ["Michigan", "Ohio", "Indiana", "Illinois", "Wisconsin"];
-  var MIN_AB = 40, MIN_OUTS = 45;
+  var MIN_AB = 25, MIN_OUTS = 30;
   function divsOf(state) { var o = []; schools.forEach(function (s) { if (s.state === state && o.indexOf(s.div) < 0) o.push(s.div); }); return o.sort(); }
   function schoolsIn(state, div) { return schools.filter(function (s) { return s.state === state && (!div || s.div === div); }); }
   function slug(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
@@ -502,7 +502,7 @@
     var L = src.filter(function (r) { return scopeFn(r) && (!def.q || def.q(r)); }).sort(function (a, b) { return def.asc ? a[def.k] - b[def.k] : b[def.k] - a[def.k]; }).slice(0, nTop || 10);
     var rank = 0, prev = null;
     return h("div", { class: "lbox" },
-      h("h3", null, def.l, h("small", null, def.q ? (def.src === "bat" ? "min. 40 AB" : "min. 15 IP") : "")),
+      h("h3", null, def.l, h("small", null, def.q ? (def.src === "bat" ? "min. 25 AB" : "min. 10 IP") : "")),
       h("ol", null, L.map(function (r, i) {
         if (r[def.k] !== prev) { rank = i + 1; prev = r[def.k]; }
         var s = S[r.p.sid];
@@ -610,7 +610,7 @@
     var rankBits = [];
     [[b, J.batting, "Hitter"], [r, J.pitching, "Pitcher"]].forEach(function (x) {
       var row = x[0]; if (!row) return;
-      if (row.score == null) { rankBits.push(h("p", null, h("strong", null, x[2] + " score: "), h("span", { class: "unq" }, "not ranked (below " + (x[2] === "Hitter" ? "40 AB" : "15 IP") + ")"))); return; }
+      if (row.score == null) { rankBits.push(h("p", null, h("strong", null, x[2] + " score: "), h("span", { class: "unq" }, "not ranked (below " + (x[2] === "Hitter" ? "25 AB" : "10 IP") + ")"))); return; }
       var d = rankOf(x[1], row, inDiv(s.state, s.div)), st = rankOf(x[1], row, inState(s.state)), a = rankOf(x[1], row, all);
       rankBits.push(h("p", null, h("strong", null, x[2] + " score: "), row.score.toFixed(1),
         " · #" + d.n + " in ", link("d-" + s.dslug, s.div), " · #" + st.n + " in ", link("rankings", s.state), " · #" + a.n + " of " + a.of + " overall"));
@@ -647,8 +647,8 @@
         h("div", { class: "teambar", style: "background:linear-gradient(90deg," + s.c1 + " 70%," + s.c2 + " 70%)" })));
     return [crumbs([["Home", "home"], ["Teams", "teams"], [s.state, "lg-" + slug(s.state)], [s.name]]), head, noteBox("t:" + id, s.name),
       table({ id: "tr-" + id, title: "Freshman Roster", note: "From team rosters, The Baseball Cube and PBR. \"(planned)\" majors come from the player's FieldLevel profile", file: slug(s.short) + "-roster", cols: [C.no, C.fname, C.cls, C.pos, C.bt, C.home, C.hs, C.major, C.prev, C.commit], rows: rosterOf(id), sort: { k: "_name", dir: 1 } }),
-      table({ id: "tb-" + id, title: "Freshman Batting", note: "Turquoise marks the team leader · rate leaders need 40 AB", file: slug(s.short) + "-batting", leaders: "bat", cols: [C.no, C.fname, C.cls, C.pos].concat(BAT, [C.score]), rows: bat, sort: { k: "PA", dir: -1 }, foot: batTotals(bat) }),
-      table({ id: "tp-" + id, title: "Freshman Pitching", note: "Rate leaders need 15 IP", file: slug(s.short) + "-pitching", leaders: "pit", cols: [C.no, C.fname, C.cls].concat(PIT, [C.score]), rows: pit, sort: { k: "outs", dir: -1 }, foot: pitTotals(pit) }), whereBox(id)];
+      table({ id: "tb-" + id, title: "Freshman Batting", note: "Turquoise marks the team leader · rate leaders need 25 AB", file: slug(s.short) + "-batting", leaders: "bat", cols: [C.no, C.fname, C.cls, C.pos].concat(BAT, [C.score]), rows: bat, sort: { k: "PA", dir: -1 }, foot: batTotals(bat) }),
+      table({ id: "tp-" + id, title: "Freshman Pitching", note: "Rate leaders need 10 IP", file: slug(s.short) + "-pitching", leaders: "pit", cols: [C.no, C.fname, C.cls].concat(PIT, [C.score]), rows: pit, sort: { k: "outs", dir: -1 }, foot: pitTotals(pit) }), whereBox(id)];
   }
 
   function pageTeams() {
@@ -684,8 +684,8 @@
     var pc = [C.rk, C.name, C.school, C.cls, { k: "outs", l: "IP", t: "Innings pitched", f: ipFromOuts }, n("ERA", "ERA", "ERA", f2, true), n("K9", "SO9", "Strikeouts per 9", f1), n("BB9", "BB9", "Walks per 9", f1, true), n("BAA", "BAA*", "Est. batting average against", r3, true), n("SO", "SO", "Strikeouts"), n("BB", "BB", "Walks", null, true), n("WHIP", "WHIP", "WHIP", f2, true), C.score];
     var hb = ranked(J.batting, scopeFn).slice(0, limit).map(function (r, i) { return Object.assign(Object.create(r), { _rk: i + 1 }); });
     var pb = ranked(J.pitching, scopeFn).slice(0, limit).map(function (r, i) { return Object.assign(Object.create(r), { _rk: i + 1 }); });
-    return [table({ id: idp + "-h", title: label + " Hitters", note: "OPS 40% · BB/K 25% · ISO 20% · BA 15% · min. 40 AB" + (hb.length < limit ? " · only " + hb.length + " qualify" : ""), cols: hc, rows: hb, file: idp + "-hitters" }),
-      table({ id: idp + "-p", title: label + " Pitchers", note: "ERA 35% · IP 25% · SO9 20% · BB9 12% · BAA 8% · min. 15 IP" + (pb.length < limit ? " · only " + pb.length + " qualify" : ""), cols: pc, rows: pb, file: idp + "-pitchers" })];
+    return [table({ id: idp + "-h", title: label + " Hitters", note: "OPS 40% · BB/K 25% · ISO 20% · BA 15% · min. 25 AB" + (hb.length < limit ? " · only " + hb.length + " qualify" : ""), cols: hc, rows: hb, file: idp + "-hitters" }),
+      table({ id: idp + "-p", title: label + " Pitchers", note: "ERA 35% · IP 25% · SO9 20% · BB9 12% · BAA 8% · min. 10 IP" + (pb.length < limit ? " · only " + pb.length + " qualify" : ""), cols: pc, rows: pb, file: idp + "-pitchers" })];
   }
 
   function pageLeague(st) {
@@ -741,7 +741,7 @@
     if (sc.indexOf("d:") === 0) { var a = sc.slice(2).split("|"); fn = inDiv(a[0], a[1]); }
     return [crumbs([["Home", "home"], ["Leaderboards"]]),
       h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, J.season + " Freshman Leaderboards"),
-        h("div", { class: "filters" }, h("label", { for: "lead-scope" }, "Show: "), sel, h("span", { class: "unq" }, "Rate stats need 40 AB or 15 IP")))),
+        h("div", { class: "filters" }, h("label", { for: "lead-scope" }, "Show: "), sel, h("span", { class: "unq" }, "Rate stats need 25 AB or 10 IP")))),
       h("h2", { style: "font-size:22px;margin:0 0 10px" }, "Batting"), h("div", { class: "grid", style: "margin-bottom:24px" }, LB.filter(function (d) { return d.src === "bat"; }).map(function (d) { return leaderBox(d, fn, 10); })),
       h("h2", { style: "font-size:22px;margin:0 0 10px" }, "Pitching"), h("div", { class: "grid" }, LB.filter(function (d) { return d.src === "pit"; }).map(function (d) { return leaderBox(d, fn, 10); }))];
   }
@@ -1079,8 +1079,8 @@
         h("section", { class: "infobox" }, h("h3", null, "Freshman composite score"),
           h("ul", null,
             h("li", null, "Each stat is turned into a percentile against every qualified freshman in all five states, then weighted and scaled to 0-100."),
-            h("li", null, "Hitters (min. 40 AB): OPS 40%, walks per strikeout 25%, ISO 20%, batting average 15%."),
-            h("li", null, "Pitchers (min. 15 IP): ERA 35%, innings 25%, strikeouts per 9 IP 20%, walks per 9 IP 12% (fewer is better), BAA 8% (lower is better)."),
+            h("li", null, "Hitters (min. 25 AB): OPS 40%, walks per strikeout 25%, ISO 20%, batting average 15%."),
+            h("li", null, "Pitchers (min. 10 IP): ERA 35%, innings 25%, strikeouts per 9 IP 20%, walks per 9 IP 12% (fewer is better), BAA 8% (lower is better)."),
             h("li", null, "Ranks within a division, state or all five states sort that same score."))),
         h("section", { class: "infobox" }, h("h3", null, "Data notes"),
           h("ul", null,

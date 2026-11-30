@@ -8,6 +8,7 @@
     if (hsh === "sources") return pageSources();
     if (hsh === "where") return pageWhere();
     if (hsh === "notes") return pageNotes();
+    if (hsh === "commits" || hsh === "commitments") return pageCommits();
     if (hsh.indexOf("w-") === 0) return pageWhereOne(hsh.slice(2));
     if (hsh.indexOf("x-") === 0) return pageFourOne(hsh.slice(2));
     if (hsh === "teams") return pageTeams();

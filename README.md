@@ -13,6 +13,7 @@ Live at https://keeganbeckstrom-cu.github.io/Juco-Stats/
 | Teams | Every program, with tabs for each state and conference division |
 | Leaders | Leaderboards, with a Rankings tab for the 0-100 composite score |
 | Where They Go | Where each JUCO sends players (D1, D2, D3, NAIA in the five states, 2017-2027), placement tiers, and each four-year school's JUCO sources |
+| Commitments | Every freshman with a commitment: filter by level and JUCO state, counts by level, grouped by school, who entered it and when |
 | Majors | Every listed or planned major and its players |
 | Notes | Every coach note, with search and CSV export |
 
@@ -56,7 +57,7 @@ The site's code is split by area in `src/` and joined into `app.js`:
 | `40-home.js` | Home page (recruiting board), favorites |
 | `50-players-teams.js` | NJCAA divisions; player, team, state, division, leaders, rankings, players, sources and majors pages |
 | `60-where-they-go.js` | Where They Go, placement tiers, four-year school pages |
-| `70-notes-glossary.js` | Notes and glossary pages |
+| `70-notes-glossary.js` | Notes, glossary and commitments pages |
 | `80-router-search.js` | Page routing, search, mobile view |
 
 After editing anything in `src/`, run `./build.sh` to rebuild `app.js`, then raise the `?v=` number in `index.html` so browsers load the new version. `great-lakes-juco-stats.zip` is a download of the whole site.

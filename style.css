@@ -416,3 +416,5 @@ footer .flinks { font-weight: 600; }
 .dmore { margin: 8px 0 0; font-size: 13px; font-weight: 700; }
 @media (max-width: 760px) { .dashhead, .dash { grid-template-columns: 1fr; } }
 .m .dashhead, .m .dash { grid-template-columns: 1fr; }
+.bysch { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 6px 16px; margin-top: 10px; }
+.byrow { padding: 5px 0; border-bottom: 1px solid var(--rule); }

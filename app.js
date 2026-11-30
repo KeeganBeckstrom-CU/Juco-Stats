@@ -1139,7 +1139,49 @@
   }
 
   function notFound() { setNav(""); return [h("h1", null, "Page not found"), h("p", null, link("home", "Back to the home page"))]; }
-
+  // ---------- commitments page ----------
+  var cUI = { lv: "all", state: "all", q: "" };
+  function commitLevel(name) { var f = fourOf(name); return f ? f.div : "Other"; }
+  function pageCommits() {
+    setNav("commits"); document.title = "Commitments | " + SITE;
+    var all = players.filter(function (p) { return commitOf(p); }).map(function (p) {
+      var c = commitOf(p), f = fourOf(c), m = CLOUD.on ? ((CLOUD.cmeta || {})[p.id] || {}) : {};
+      var sc = Math.max((B[p.id] && B[p.id].score != null) ? B[p.id].score : -1, (PI[p.id] && PI[p.id].score != null) ? PI[p.id].score : -1);
+      return { p: p, c: c, f: f, lv: f ? f.div : "Other", at: String(m.at || "").slice(0, 10), by: m.by || "", sc: sc };
+    });
+    var q = cUI.q.trim().toLowerCase();
+    var rows = all.filter(function (r) {
+      return (cUI.lv === "all" || r.lv === cUI.lv) && (cUI.state === "all" || S[r.p.sid].state === cUI.state) &&
+        (!q || (r.p.name + " " + r.c + " " + S[r.p.sid].name).toLowerCase().indexOf(q) >= 0);
+    });
+    var byLv = {}; all.forEach(function (r) { byLv[r.lv] = (byLv[r.lv] || 0) + 1; });
+    var bySchool = {}; rows.forEach(function (r) { (bySchool[r.c] = bySchool[r.c] || []).push(r); });
+    var schoolsTop = Object.keys(bySchool).sort(function (a, b) { return bySchool[b].length - bySchool[a].length || a.localeCompare(b); });
+    var cols = [C.fname, C.school,
+      { k: "_nj", l: "JUCO Div", t: "NJCAA division", cls: "l", v: function (r) { return njdOf(r.p.sid) || "?"; }, cell: function (r) { return njdTag(r.p.sid); }, asc: true },
+      C.pos, C.cls,
+      { k: "_to", l: "Committed to", t: "Four-year school", cls: "l", v: function (r) { return r.c; }, cell: function (r) { return commitTag(r.c); }, asc: true },
+      { k: "_lv", l: "Level", t: "D1, D2, D3, NAIA or other", cls: "l", v: function (r) { return r.lv; }, asc: true },
+      { k: "_sc", l: "Score", t: "Best freshman score (hitting or pitching)", v: function (r) { return r.sc < 0 ? "" : r.sc.toFixed(1); }, sortv: function (r) { return r.sc; } },
+      C.home];
+    if (CLOUD.on) cols.push({ k: "_at", l: "Added", t: "When it was entered and by whom", cls: "l", v: function (r) { return r.at + (r.by ? " · " + r.by : ""); }, sortv: function (r) { return r.at; } });
+    var search = h("input", { type: "search", class: "q", placeholder: "Search player, school or JUCO", value: cUI.q });
+    search.addEventListener("input", function () { cUI.q = search.value; var pos = search.selectionStart; render(); var el = document.querySelector(".pagehead input.q"); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
+    var lvs = ["all", "D1", "D2", "D3", "NAIA", "Other"];
+    return [crumbs([["Home", "home"], ["Commitments"]]),
+      h("div", { class: "pagehead" }, h("div", { class: "meta" }, h("h1", null, "Commitments"),
+        h("p", { class: "lede" }, all.length + " of " + players.length + " freshmen have a commitment on file. " + (CLOUD.on ? "Shared with every Cleary coach; add or change one from any player's page." : "Sign in (top right) to see the staff's shared commitments; add one from any player's page.")),
+        h("dl", { class: "summary" }, ["D1", "D2", "D3", "NAIA", "Other"].map(function (L) { return h("div", null, h("dt", null, L), h("dd", null, byLv[L] || 0)); })),
+        h("div", { class: "filters" }, search,
+          h("div", { class: "chips" }, lvs.map(function (x) { return h("button", { class: "chip", type: "button", "aria-pressed": cUI.lv === x ? "true" : "false", onclick: function () { cUI.lv = x; render(); } }, x === "all" ? "All levels" : x); })),
+          h("label", { for: "c-state" }, " JUCO state "), h("select", { id: "c-state", onchange: function (e) { cUI.state = e.target.value; render(); } }, [["all", "All"]].concat(STATES.map(function (x) { return [x, x]; })).map(function (o) { return h("option", { value: o[0], selected: cUI.state === o[0] }, o[1]); }))))),
+      rows.length ? table({ id: "commits", title: rows.length + (rows.length === 1 ? " Committed Player" : " Committed Players"), cols: cols, rows: rows, sort: CLOUD.on ? { k: "_at", dir: -1 } : { k: "_to", dir: 1 }, file: "juco-commitments" })
+        : h("p", { class: "unq" }, all.length ? "No commitments match." : "No commitments yet. Open a player and use Add commitment."),
+      schoolsTop.length ? h("section", { class: "section" }, h("div", { class: "sechead" }, h("h2", null, "By school"), h("span", { class: "note" }, "Where these freshmen are headed")),
+        h("div", { class: "bysch" }, schoolsTop.map(function (c) {
+          return h("div", { class: "byrow" }, commitTag(c), h("b", null, " " + bySchool[c].length), h("span", { class: "dsub" }, bySchool[c].map(function (r) { return r.p.name; }).join(", ")));
+        }))) : null];
+  }
   // ---------- router ----------
   function route() {
     var hsh = decodeURIComponent(location.hash.replace(/^#/, ""));
@@ -1150,6 +1192,7 @@
     if (hsh === "sources") return pageSources();
     if (hsh === "where") return pageWhere();
     if (hsh === "notes") return pageNotes();
+    if (hsh === "commits" || hsh === "commitments") return pageCommits();
     if (hsh.indexOf("w-") === 0) return pageWhereOne(hsh.slice(2));
     if (hsh.indexOf("x-") === 0) return pageFourOne(hsh.slice(2));
     if (hsh === "teams") return pageTeams();

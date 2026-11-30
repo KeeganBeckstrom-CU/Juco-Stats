@@ -1322,7 +1322,8 @@
       var p = bat ? 1 - pjNcdf((fp - x.mid) / ((PJ.h[lv].eq[3] - PJ.h[lv].eq[0]) / 2.563)) : pjNcdf((Math.log(10000 / fp) - x.lm) / ((PJ.p[lv].eq[3] - PJ.p[lv].eq[0]) / 2.563));
       add(out, [h("div", { class: "tablewrap" }, h("table", { class: "stats pjnm" }, h("thead", null, h("tr", null, h("th", { class: "l" }, "At " + lv), h("th", null, row.p.name + " (projected)"), h("th", null, e.name + " (actual)"))),
         h("tbody", null, rowsT.map(function (t) { return h("tr", null, h("td", { class: "l" }, t[0]), h("td", null, h("b", null, String(t[1]))), h("td", null, String(t[2]))); })))),
-        h("p", { class: "pjsay" }, row.p.name + " projects " + (Math.abs(d) < 5 ? "about even with" : Math.round(Math.abs(d)) + " points " + (d > 0 ? "ahead of" : "behind")) + " what " + e.name + " actually did. Odds he does better: " + pjIn10(p) + ". ", link("proj-" + row.p.id, "His full projection →"))]);
+        h("p", { class: "pjsay" }, row.p.name + " projects " + (Math.abs(d) < 5 ? "about even with" : Math.round(Math.abs(d)) + " points " + (d > 0 ? "ahead of" : "behind")) + " what " + e.name + " actually did. Odds he does better: " + pjIn10(p) + ". ", link("proj-" + row.p.id, "His full projection →")),
+        pjCmpMath(x, lv, { name: e.name, school: (FOUR_BY_ID[e.f] || {}).name || e.f, plus: fp, p: p, ops: bat ? r[16] : null, era: bat ? null : r[12] }, row.p.name, false)]);
     }
     var pick = h("input", { list: listId, placeholder: "Search a current freshman " + (bat ? "hitter" : "pitcher"), value: ppCmp.pick, class: "ppick" });
     pick.addEventListener("change", function () { ppCmp.pick = pick.value; paint(); });
@@ -1407,8 +1408,8 @@
       small ? h("p", { class: "pjwarn" }, "Only " + (bat ? Math.round(x.n) + " PA" : f1(x.n) + " IP") + ", below the study's minimum (" + (bat ? "60 PA" : "15 IP") + "). A line this short swings a lot, so treat this loosely.") : null);
   }
   // "Show the math" for one projection.
-  function pjMath(x, lv) {
-    var bat = x.kind === "bat", e = PJ.lgH[x.lg], steps;
+  function pjSteps(x, lv, withStats) {
+    var bat = x.kind === "bat", e = PJ.lgH[x.lg], steps, m = bat ? PJ.h[lv] : PJ.p[lv];
     if (bat) {
       steps = [
         ["His league", PJ_LG[x.lg] + ": typical OBP " + r3(e[0]) + ", typical SLG " + r3(e[1]) + "."],
@@ -1425,9 +1426,35 @@
         x.A.adj > PJ_ADJ.p.soft ? ["Soften an extreme line", "Past " + PJ_ADJ.p.soft + " K-BB% (higher than 9 in 10 past transfers), each extra point counts half: " + f1(x.A.use) + "."] : null,
         ["Carry it to " + lv, "Expected ERA− = e^(" + x.a.toFixed(2) + " " + (x.b < 0 ? "−" : "+") + " " + Math.abs(x.b).toFixed(4) + " × " + f1(x.A.use) + ") = " + Math.round(10000 / x.mid) + ", so ERA+ = 10000 ÷ " + Math.round(10000 / x.mid) + " = " + Math.round(x.mid) + "."],
         ["ERA", "Typical " + lv + " conference ERA " + f2(PJ.p[lv].lgERA) + " × " + Math.round(10000 / x.mid) + " ÷ 100 = " + f2(x.pera) + "."],
-        ["Range", "Same idea as hitters: the spread is how far past transfers landed from their projection."]];
+        ["Range", "Past " + lv + " pitchers missed their projection by a lot: with a projection like this, half landed between " + Math.round(x.R[1]) + " and " + Math.round(x.R[2]) + " ERA+, and 8 in 10 between " + Math.round(x.R[0]) + " and " + Math.round(x.R[3]) + "."]];
     }
-    return h("details", { class: "pjmath" }, h("summary", null, "Show the math"), h("ol", null, steps.filter(Boolean).map(function (s) { return h("li", null, h("b", null, s[0] + ": "), s[1]); })),
+    if (withStats) steps = steps.concat(bat ? [
+      ["Batting average", "From past " + lv + " transfers: " + r3(m.avg[0]) + " + " + m.avg[1].toFixed(2) + " × his JUCO average " + r3(x.avg) + " = " + r3(x.pavg) + "."],
+      ["OPS", "Turned from his projected OPS+ with the typical " + lv + " link between the two: " + m.ops[0].toFixed(3).replace(/^0/, "") + " + " + m.ops[1].toFixed(4) + " × " + Math.round(x.mid) + " = " + r3(x.ops) + "."],
+      isNaN(x.pk) ? null : ["Strikeout rate", f1(m.k[0]) + " + " + m.k[1].toFixed(2) + " × his JUCO " + f1(x.k) + "% = " + Math.round(x.pk) + "%. Strikeout rate follows a hitter more than any other stat."]]
+      : [["Strikeout rate", f1(m.k[0]) + " + " + m.k[1].toFixed(2) + " × his JUCO " + f1(x.k) + "% = " + Math.round(x.pk) + "%."], ["Walk rate", f1(m.bb[0]) + " + " + m.bb[1].toFixed(2) + " × his JUCO " + f1(x.bb) + "% = " + Math.round(x.pbb) + "%."]]);
+    return steps.filter(Boolean);
+  }
+  function pjOl(steps) { return h("ol", null, steps.map(function (s) { return h("li", null, h("b", null, s[0] + ": "), s[1]); })); }
+  // How a compare's numbers are found: the JUCO player's projection, the four-year player's line, the odds, the edge column.
+  function pjCmpMath(x, lv, o, jName, typed) {
+    var bat = x.kind === "bat", m = bat ? PJ.h[lv] : PJ.p[lv], sd = (m.eq[3] - m.eq[0]) / 2.563, other;
+    if (!typed) other = o.name + "'s real first two seasons at " + o.school + ", from The Baseball Cube. His " + (bat ? "OPS+" : "ERA+") + " of " + Math.round(o.plus) + " compares him with his own conference those seasons, so it's on the same scale as the projection.";
+    else if (bat) other = "Typed-in line: OPS = OBP + SLG = " + r3(o.ops) + ". It's turned into OPS+ with the typical " + lv + " link between OPS and OPS+: (" + r3(o.ops) + " − " + m.ops[0].toFixed(3).replace(/^0/, "") + ") ÷ " + m.ops[1].toFixed(4) + " = " + Math.round(o.plus) + ". That uses an average " + lv + " conference, so it's close but not exact for his actual conference.";
+    else other = "Typed-in line: ERA+ = 100 × typical " + lv + " conference ERA " + f2(m.lgERA) + " ÷ his ERA " + f2(o.era) + " = " + Math.round(o.plus) + ".";
+    var odds = bat
+      ? "Past " + lv + " hitters landed within " + Math.round(-m.eq[0]) + " points below to " + Math.round(m.eq[3]) + " above their projection 8 times in 10. Treated as a bell curve, that's a typical miss of about " + Math.round(sd) + " points. " + o.name + "'s " + Math.round(o.plus) + " is " + Math.abs(Math.round(o.plus - x.mid)) + " points " + (o.plus >= x.mid ? "above" : "below") + " the projection of " + Math.round(x.mid) + ", so the chance " + jName + " ends up higher is about " + Math.round(o.p * 100) + "% (" + pjIn10(o.p) + ")."
+      : "Pitching results spread more: 8 in 10 past " + lv + " pitchers landed within a factor of about " + Math.exp(m.eq[3]).toFixed(2) + " of their projected ERA either way. Treated as a bell curve on that scale, the chance " + jName + "'s real ERA+ beats " + Math.round(o.plus) + " (projection " + Math.round(x.mid) + ") is about " + Math.round(o.p * 100) + "% (" + pjIn10(o.p) + ").";
+    return h("details", { class: "pjmath pjcmpmath" }, h("summary", null, "How these numbers are found"),
+      h("h4", null, "1. " + jName.charAt(0).toUpperCase() + jName.slice(1) + "'s projected line at " + lv), pjOl(pjSteps(x, lv, true)),
+      h("h4", null, "2. The four-year player's line"), h("p", null, other),
+      h("h4", null, "3. The odds"), h("p", null, odds),
+      h("h4", null, "4. The Edge column"), h("p", null, "Projected minus four-year, in that stat's units. Teal means the JUCO player has the edge, red means the four-year player does. For ERA, strikeouts and walks, the better direction is used (a lower ERA or walk rate is an edge)."),
+      h("p", { class: "unq" }, link("research", "Full method, worked examples and accuracy test →")));
+  }
+  function pjMath(x, lv) {
+    var steps = pjSteps(x, lv, false);
+    return h("details", { class: "pjmath" }, h("summary", null, "Show the math"), pjOl(steps),
       h("p", { class: "unq" }, "Regular role: " + Math.round(x.reg * 100) + "% of players like him became regulars at " + lv + " (" + pjChance(x.reg).toLowerCase() + "). ", link("research", "How this was built →")));
   }
   function pjCompTable(x, lv) {
@@ -1450,7 +1477,7 @@
   }
   function pjNcdf(z) { var t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; }
   // Compare with a four-year player (from the outcomes data or typed in), at that player's level.
-  function pjCompare(fn, kind) {
+  function pjCompare(fn, kind, who) {
     var c = pjUI.cmp, bat = kind === "bat", out = h("div", { class: "pjcmpout" });
     var pool = bat ? TRH : TRP, lab = function (r) { return r[0] + " — " + ((FOUR_BY_ID[r[2]] || {}).short || r[2]) + " (" + r[4] + ")"; };
     var listId = "pjc-list-" + kind;
@@ -1461,11 +1488,11 @@
       var row = null; pool.forEach(function (r) { if (lab(r) === c.pick) row = r; });
       var lv = row ? row[3] : (c.lv || "NAIA"), x = fn(lv), o;
       if (bat) {
-        if (row) o = { name: row[0], sub: ((FOUR_BY_ID[row[2]] || {}).short || row[2]) + ", first two seasons", plus: row[17], avg: row[15], ops: row[16], k: row[18] };
+        if (row) o = { name: row[0], school: (FOUR_BY_ID[row[2]] || {}).name || row[2], sub: ((FOUR_BY_ID[row[2]] || {}).short || row[2]) + ", first two seasons", plus: row[17], avg: row[15], ops: row[16], k: row[18] };
         else { var a = num(c.avg), ob = num(c.obp), sl = num(c.slg); if ([a, ob, sl].some(isNaN)) { add(out, h("p", { class: "unq" }, "Pick a four-year player or type his AVG, OBP and SLG.")); return; }
           var m = PJ.h[lv]; o = { name: c.name || "Four-year player", sub: "typed-in line at " + lv, plus: (ob + sl - m.ops[0]) / m.ops[1], avg: a, ops: ob + sl, k: num(c.k) }; }
       } else {
-        if (row) o = { name: row[0], sub: ((FOUR_BY_ID[row[2]] || {}).short || row[2]) + ", first two seasons", plus: row[15], era: row[12], k: row[13], bb: row[14] };
+        if (row) o = { name: row[0], school: (FOUR_BY_ID[row[2]] || {}).name || row[2], sub: ((FOUR_BY_ID[row[2]] || {}).short || row[2]) + ", first two seasons", plus: row[15], era: row[12], k: row[13], bb: row[14] };
         else { var er = num(c.era), kp = num(c.kp), bp = num(c.bbp); if ([er, kp, bp].some(isNaN) || er <= 0) { add(out, h("p", { class: "unq" }, "Pick a four-year pitcher or type his ERA, K% and BB%.")); return; }
           o = { name: c.name || "Four-year pitcher", sub: "typed-in line at " + lv, plus: 100 * PJ.p[lv].lgERA / er, era: er, k: kp, bb: bp }; }
       }
@@ -1476,11 +1503,12 @@
       var p;
       if (bat) { var sd = (PJ.h[lv].eq[3] - PJ.h[lv].eq[0]) / 2.563; p = 1 - pjNcdf((o.plus - x.mid) / sd); }
       else { var sdl = (PJ.p[lv].eq[3] - PJ.p[lv].eq[0]) / 2.563; p = pjNcdf((Math.log(10000 / o.plus) - x.lm) / sdl); }
-      var d = x.mid - o.plus;
-      add(out, [h("div", { class: "tablewrap" }, h("table", { class: "stats pjnm" }, h("thead", null, h("tr", null, h("th", { class: "l" }, "At " + lv), h("th", null, "JUCO player (projected)"), h("th", null, o.name + " (" + o.sub + ")"), h("th", null, "Edge"))),
+      var d = x.mid - o.plus; o.p = p;
+      add(out, [h("div", { class: "tablewrap" }, h("table", { class: "stats pjnm" }, h("thead", null, h("tr", null, h("th", { class: "l" }, "At " + lv), h("th", null, (who || "JUCO player") + " (projected)"), h("th", null, o.name + " (" + o.sub + ")"), h("th", null, "Edge"))),
         h("tbody", null, rows.map(function (r) { return h("tr", null, h("td", { class: "l" }, r[0]), h("td", null, h("b", null, String(r[1]))), h("td", null, String(r[2])), h("td", null, r[3])); })))),
-        h("p", { class: "pjsay" }, "He projects " + (Math.abs(d) < 5 ? "about even with " : Math.round(Math.abs(d)) + " " + (bat ? "OPS+" : "ERA+") + " points " + (d > 0 ? "ahead of " : "behind ")) + o.name + ". Going by how far past transfers landed from their projections, his odds of " + (bat ? "out-hitting him" : "preventing runs better") + " are " + pjIn10(p) + "."),
-        h("p", { class: "unq" }, "The JUCO side is a projection with a wide range; the four-year side is a real line. Both are measured against the " + lv + " conference average.")]);
+        h("p", { class: "pjsay" }, (who || "He") + " projects " + (Math.abs(d) < 5 ? "about even with " : Math.round(Math.abs(d)) + " " + (bat ? "OPS+" : "ERA+") + " points " + (d > 0 ? "ahead of " : "behind ")) + o.name + ". Going by how far past transfers landed from their projections, his odds of " + (bat ? "out-hitting him" : "preventing runs better") + " are " + pjIn10(p) + "."),
+        h("p", { class: "unq" }, "The JUCO side is a projection with a wide range; the four-year side is a real line. Both are measured against the " + lv + " conference average."),
+        pjCmpMath(x, lv, o, who || "the JUCO player", !row)]);
     }
     var pick = h("input", { list: listId, placeholder: "Search a four-year player", value: c.pick });
     pick.addEventListener("change", function () { c.pick = pick.value; paint(); });
@@ -1577,7 +1605,7 @@
       out.push(h("section", { class: "section pjdetail" }, h("div", { class: "sechead" }, h("h2", null, p.name), h("span", { class: "note" }, s.name + " · " + s.div + " · " + (p.pos && p.pos !== "NA" ? p.pos + " · " : "") + "2025-26"), link("p-" + p.id, "Player page"), link("proj", "Close")),
         cards.length ? h("div", { class: "grid2", style: "margin-top:10px" }, cards.map(function (c) {
           var x = c[0], line = x.kind === "bat" ? b.PA + " PA · " + r3(b.BA) + "/" + r3(b.OBP) + "/" + r3(b.SLG) + " · " + f1(x.k) + "% K · " + f1(x.bb) + "% BB" : r.IP + " IP · " + f2(r.ERA) + " ERA · " + f1(x.k) + "% K · " + f1(x.bb) + "% BB";
-          return h("div", null, h("p", { class: "unq", style: "margin:0 0 4px" }, (x.kind === "bat" ? "Hitting: " : "Pitching: ") + line), pjBlock(x, lv), pjMath(x, lv), h("div", { style: "margin-top:10px" }, pjLevels(c[1])), pjCompare(c[1], x.kind));
+          return h("div", null, h("p", { class: "unq", style: "margin:0 0 4px" }, (x.kind === "bat" ? "Hitting: " : "Pitching: ") + line), pjBlock(x, lv), pjMath(x, lv), h("div", { style: "margin-top:10px" }, pjLevels(c[1])), pjCompare(c[1], x.kind, p.name));
         })) : h("p", { class: "unq" }, "Not enough at-bats or innings to project (needs 25 AB or 10 IP).")));
       cards.forEach(function (c) { out.push(pjCompTable(c[0], lv)); });
     }

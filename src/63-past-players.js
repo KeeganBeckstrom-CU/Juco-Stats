@@ -134,7 +134,8 @@
       var p = bat ? 1 - pjNcdf((fp - x.mid) / ((PJ.h[lv].eq[3] - PJ.h[lv].eq[0]) / 2.563)) : pjNcdf((Math.log(10000 / fp) - x.lm) / ((PJ.p[lv].eq[3] - PJ.p[lv].eq[0]) / 2.563));
       add(out, [h("div", { class: "tablewrap" }, h("table", { class: "stats pjnm" }, h("thead", null, h("tr", null, h("th", { class: "l" }, "At " + lv), h("th", null, row.p.name + " (projected)"), h("th", null, e.name + " (actual)"))),
         h("tbody", null, rowsT.map(function (t) { return h("tr", null, h("td", { class: "l" }, t[0]), h("td", null, h("b", null, String(t[1]))), h("td", null, String(t[2]))); })))),
-        h("p", { class: "pjsay" }, row.p.name + " projects " + (Math.abs(d) < 5 ? "about even with" : Math.round(Math.abs(d)) + " points " + (d > 0 ? "ahead of" : "behind")) + " what " + e.name + " actually did. Odds he does better: " + pjIn10(p) + ". ", link("proj-" + row.p.id, "His full projection →"))]);
+        h("p", { class: "pjsay" }, row.p.name + " projects " + (Math.abs(d) < 5 ? "about even with" : Math.round(Math.abs(d)) + " points " + (d > 0 ? "ahead of" : "behind")) + " what " + e.name + " actually did. Odds he does better: " + pjIn10(p) + ". ", link("proj-" + row.p.id, "His full projection →")),
+        pjCmpMath(x, lv, { name: e.name, school: (FOUR_BY_ID[e.f] || {}).name || e.f, plus: fp, p: p, ops: bat ? r[16] : null, era: bat ? null : r[12] }, row.p.name, false)]);
     }
     var pick = h("input", { list: listId, placeholder: "Search a current freshman " + (bat ? "hitter" : "pitcher"), value: ppCmp.pick, class: "ppick" });
     pick.addEventListener("change", function () { ppCmp.pick = pick.value; paint(); });

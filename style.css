@@ -520,3 +520,6 @@ html.m .rsec .tablewrap table.stats tr > :first-child:not(.nm), html.m .tablewra
 html.m .ppglance { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: auto; }
 html.m .ppglance .pparrow { display: none; }
 html.m .ppglance > div { min-width: 0; padding: 8px 10px; }
+.pjcmpmath { max-width: 760px; margin-top: 10px; border: 1px solid var(--rule); background: var(--panel); padding: 8px 12px; }
+.pjcmpmath h4 { margin: 10px 0 2px; font-size: 13px; color: var(--navy); }
+.pjcmpmath p { margin: 2px 0 6px; line-height: 1.5; }

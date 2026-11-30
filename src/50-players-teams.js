@@ -36,7 +36,7 @@
     var fromM = cameFromMajor();
     var out = [crumbs([["Home", "home"], ["Teams", "teams"], [s.state, "lg-" + slug(s.state)], [s.name, "t-" + s.id], [p.name]]),
       fromM ? h("div", { class: "majnav" }, h("a", { class: "btn majback", href: "#m-" + fromM.slug }, "← Back to " + fromM.name), h("a", { class: "btn", href: "#majors" }, "All majors")) : null, head,
-      h("div", { class: "scout" }, h("div", { class: "scard" }, h("h3", null, "Commitment"), commitBox(p)), h("div", { class: "scard" }, noteBox("p:" + p.id, p.name)))];
+      h("div", { class: "scout" }, h("div", { class: "scard" }, h("h3", null, "Commitment"), commitBox(p)), h("div", { class: "scard" }, noteBox("p:" + p.id, p.name))), pjPlayerBox(p)];
     if (b) { var rb = Object.assign({}, b, { _season: J.season, _team: s.name }); out.push(table({ id: "bat-" + id, title: "Standard Batting", file: slug(p.name) + "-batting", cols: [{ k: "_season", l: "Year", t: "Season", cls: "l", v: function () { return J.season; }, cell: function () { return J.season; } }, { k: "_team", l: "Tm", t: "Team", cls: "l", v: function () { return s.name; }, cell: function () { return tlink(s); } }, C.cls].concat(BAT, [C.score]), rows: [rb] })); }
     if (r) { var rp = Object.assign({}, r); out.push(table({ id: "pit-" + id, title: "Standard Pitching", file: slug(p.name) + "-pitching", cols: [{ k: "_season", l: "Year", t: "Season", cls: "l", v: function () { return J.season; }, cell: function () { return J.season; } }, { k: "_team", l: "Tm", t: "Team", cls: "l", v: function () { return s.name; }, cell: function () { return tlink(s); } }, C.cls].concat(PIT, [C.score]), rows: [rp] })); }
     out.push(placeDetails(s.id));

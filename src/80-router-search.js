@@ -11,6 +11,8 @@
     if (hsh === "commits" || hsh === "commitments") return pageCommits();
     if (hsh.indexOf("w-") === 0) return pageWhereOne(hsh.slice(2));
     if (hsh.indexOf("x-") === 0) return pageFourOne(hsh.slice(2));
+    if (hsh === "proj") return pageProj(null);
+    if (hsh.indexOf("proj-") === 0) return pageProj(hsh.slice(5));
     if (hsh === "teams") return pageTeams();
     if (hsh === "leaders") return pageLeaders();
     if (hsh === "rankings") return pageRankings();
